@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Search, Eye, RotateCcw, Trash2, X, AlertTriangle, Loader2, Users } from "lucide-react";
 import AssignedMembersModal, { type AssignedMember } from "./assigned-members-modal";
+import ApprovalRequestsButton from "./approval-requests-button";
 import {
   getMembers,
   reactivateMember,
@@ -242,7 +243,8 @@ export default function GymTrainers() {
           </div>
         )}
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <ApprovalRequestsButton onChanged={() => { void loadTrainers(); }} />
           <button
             type="button"
             onClick={() => setTab("active")}
