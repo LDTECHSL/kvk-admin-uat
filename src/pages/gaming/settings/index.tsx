@@ -3,14 +3,13 @@ import { notifyValidation } from "@/lib/notifications";
 import { useFeedbackState } from "@/lib/use-feedback-state";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { isAxiosError } from "axios";
 import {
   Plus,
   Pencil,
   Trash2,
   X,
   Loader2,
-  CheckCircle2,
-  XCircle,
   Clock,
   Save,
   AlertTriangle,
@@ -18,6 +17,7 @@ import {
 } from "lucide-react";
 import {
   getGamingCategories,
+  createGamingCategory,
   getGamingStationsByCategory,
   createGamingStation,
   updateGamingStation,
@@ -66,11 +66,24 @@ const defaultSlotConfigForm: SlotConfigForm = {
   price: "0",
 };
 
+function requestError(error: unknown, fallback: string) {
+  if (isAxiosError(error)) {
+    const data = error.response?.data;
+    const details: unknown[] = Array.isArray(data?.errors) ? data.errors : Object.values(data?.errors ?? {}).flat();
+    return details.filter((item): item is string => typeof item === "string").join(" ")
+      || data?.message || data?.title || fallback;
+  }
+  return error instanceof Error ? error.message : fallback;
+}
+
 export default function GamingSettings() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [activeCategoryId, setActiveCategoryId] = useState("");
   const [isLoadingCategories, setIsLoadingCategories] = useState(false);
   const [categoriesError, setCategoriesError] = useFeedbackState<string>("", "error");
+  const [isAddingCategory, setIsAddingCategory] = useState(false);
+  const [isSavingCategory, setIsSavingCategory] = useState(false);
+  const [categoryForm, setCategoryForm] = useState({ name: "", code: "" });
 
   const [stations, setStations] = useState<Station[]>([]);
   const [isLoadingStations, setIsLoadingStations] = useState(false);
@@ -130,14 +143,32 @@ export default function GamingSettings() {
         : [];
 
       setCategories(mapped);
-      if (mapped.length > 0) {
-        setActiveCategoryId((current) => current || mapped[0].id);
-      }
-    } catch {
+      setActiveCategoryId((current) => mapped.some((category) => category.id === current) ? current : mapped[0]?.id ?? "");
+    } catch (error) {
       setCategories([]);
-      setCategoriesError("Failed to load categories.");
+      setCategoriesError(requestError(error, "Failed to load categories."));
     } finally {
       setIsLoadingCategories(false);
+    }
+  };
+
+  const handleCreateCategory = async () => {
+    const name = categoryForm.name.trim();
+    const code = categoryForm.code.trim();
+    if (!name || !code || isSavingCategory) return;
+    setIsSavingCategory(true);
+    try {
+      const result = await createGamingCategory({ name, code, price: 0 });
+      const categoryId = result?.additionalData?.response?.id;
+      if (categoryId) setActiveCategoryId(categoryId);
+      await loadCategories();
+      setCategoryForm({ name: "", code: "" });
+      setIsAddingCategory(false);
+      notify.success("Gaming category created. You can now add stations and set the slot price.");
+    } catch (error) {
+      notify.error(requestError(error, "Failed to create the gaming category."));
+    } finally {
+      setIsSavingCategory(false);
     }
   };
 
@@ -264,10 +295,8 @@ export default function GamingSettings() {
       notify.success(`Station ${stationFormModal.mode === "create" ? "created" : "updated"} successfully.`);
       await loadStations(activeCategoryId);
       setStationFormModal(null);
-    } catch (err: any) {
-      const message =
-        err?.response?.data?.message || err?.message || "Failed to save station.";
-      setStationSaveError(message);
+    } catch (error) {
+      setStationSaveError(requestError(error, "Failed to save station."));
     } finally {
       setIsSavingStation(false);
     }
@@ -285,8 +314,8 @@ export default function GamingSettings() {
       notify.success("Station deleted successfully.");
       await loadStations(activeCategoryId);
       setStationConfirmTarget(null);
-    } catch (err: any) {
-      setStationActionError(err?.response?.data?.message || err?.message || "Failed to delete station.");
+    } catch (error) {
+      setStationActionError(requestError(error, "Failed to delete station."));
     } finally {
       setBusyStationId(null);
     }
@@ -344,13 +373,11 @@ export default function GamingSettings() {
         await createGamingSlotConfiguration(payload);
       }
 
-      setSlotConfigSuccess("Slot configuration saved — slots have been regenerated for this category.");
       await loadSlotConfig(activeCategoryId);
       await loadCategories();
-    } catch (err: any) {
-      const message =
-        err?.response?.data?.message || err?.message || "Failed to save slot configuration.";
-      setSlotConfigError(message);
+      setSlotConfigSuccess("Slot configuration saved. Slots have been regenerated for this category.");
+    } catch (error) {
+      setSlotConfigError(requestError(error, "Failed to save slot configuration."));
     } finally {
       setIsSavingSlotConfig(false);
     }
@@ -358,16 +385,38 @@ export default function GamingSettings() {
 
   return (
     <div className="page-container">
-      <div className="space-y-4">
-        <div>
-          <h1 className="page-heading">Gaming Settings</h1>
-          <p className="text-sm text-gray-500 mt-1">
-            Manage stations and slot configuration for each category
-          </p>
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="eyebrow">Gaming</p>
+            <h1 className="page-heading">Gaming Settings</h1>
+            <p className="mt-1.5 text-sm text-gray-500">Manage stations and slot configuration for each category.</p>
+          </div>
+          <button type="button" className="action-primary cursor-pointer" style={{ minHeight: 44 }} disabled={isLoadingCategories || !!categoriesError}
+            onClick={() => setIsAddingCategory(true)}><Plus size={14} /> New category</button>
         </div>
 
+        {isAddingCategory && <form className="surface-panel flex flex-wrap items-end gap-3 p-4"
+          onSubmit={(event) => { event.preventDefault(); void handleCreateCategory(); }}>
+          <label className="font-semibold text-gray-700" style={{ fontSize: 12 }}>Category name
+            <input className="field-control mt-1.5 block w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 shadow-sm outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-50" style={{ fontSize: 13 }} required maxLength={100}
+              value={categoryForm.name} disabled={isSavingCategory}
+              onChange={(event) => setCategoryForm({ ...categoryForm, name: event.target.value })} />
+          </label>
+          <label className="font-semibold text-gray-700" style={{ fontSize: 12 }}>Category code
+            <input className="field-control mt-1.5 block w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 shadow-sm outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-50" style={{ fontSize: 13 }} required
+              value={categoryForm.code} disabled={isSavingCategory}
+              onChange={(event) => setCategoryForm({ ...categoryForm, code: event.target.value })} />
+          </label>
+          <button type="submit" className="action-primary cursor-pointer" disabled={isSavingCategory || !categoryForm.name.trim() || !categoryForm.code.trim()}>
+            {isSavingCategory ? "Creating…" : "Create category"}
+          </button>
+          <button type="button" className="action-secondary cursor-pointer" disabled={isSavingCategory}
+            onClick={() => setIsAddingCategory(false)}>Cancel</button>
+        </form>}
+
         {categoriesError && (
-          <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700">
             {categoriesError}
           </div>
         )}
@@ -379,42 +428,47 @@ export default function GamingSettings() {
           </div>
         ) : categories.length === 0 ? (
           <div className="rounded-lg border border-dashed border-gray-300 bg-white px-4 py-12 text-center text-sm text-gray-500">
-            No gaming categories found.
+            {categoriesError ? "Gaming categories are unavailable." : "Create a gaming category to add stations and configure slots."}
           </div>
         ) : (
           <>
-            <div className="flex flex-wrap items-center gap-2 border-b border-gray-200">
+            <div className="flex flex-wrap items-center gap-1.5">
               {categories.map((category) => (
                 <button
                   key={category.id}
                   type="button"
+                  disabled={isSavingStation || !!busyStationId || isSavingSlotConfig || isSavingCategory || isLoadingStations || isLoadingSlotConfig}
                   onClick={() => setActiveCategoryId(category.id)}
-                  className={`cursor-pointer rounded-t-md border-b-2 px-4 py-2.5 text-sm font-medium transition-all duration-300 ${
+                  style={{ fontSize: 12, lineHeight: "16px" }}
+                  className={`inline-flex cursor-pointer items-center rounded-full px-3.5 py-1.5 font-medium transition disabled:cursor-not-allowed ${
                     activeCategoryId === category.id
-                      ? "border-blue-700 text-blue-700"
-                      : "border-transparent text-gray-500 hover:text-gray-700"
+                      ? "bg-gray-900 text-white shadow-sm"
+                      : "bg-gray-100 text-gray-600 hover:bg-gray-200/70"
                   }`}
                 >
-                  {category.name} Settings
+                  {category.name}
                 </button>
               ))}
             </div>
 
             {activeCategory && (
-              <div className="space-y-4">
+              <div className="space-y-6">
                 {/* Stations */}
-                <div className="surface-panel rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-all duration-300 hover:shadow-md">
-                  <div className="flex items-start justify-between gap-4 flex-wrap">
-                    <div className="flex items-center gap-2">
-                      <Monitor size={16} className="text-blue-700" />
-                      <h2 className="text-base font-semibold text-gray-900">
-                        {activeCategory.name} Stations
-                      </h2>
+                <div className="surface-panel overflow-hidden">
+                  <div className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 px-5 py-4">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-[#315bea]">
+                        <Monitor size={18} />
+                      </div>
+                      <div>
+                        <h2 className="font-semibold text-gray-900" style={{ fontSize: 14 }}>{activeCategory.name} stations</h2>
+                        <p className="text-gray-500" style={{ fontSize: 11.5 }}>{isLoadingStations ? "Loading…" : `${stations.length} station${stations.length === 1 ? "" : "s"}`}</p>
+                      </div>
                     </div>
                     <button
                       type="button"
                       onClick={openCreateStationModal}
-                      className="action-primary flex items-center gap-2 px-3 py-2 bg-blue-700 text-white rounded cursor-pointer transition-all duration-300 text-sm hover:shadow-lg hover:bg-blue-800"
+                      className="action-primary cursor-pointer"
                     >
                       <Plus size={14} />
                       New Station
@@ -422,28 +476,32 @@ export default function GamingSettings() {
                   </div>
 
                   {stationActionError && (
-                    <div className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                    <div className="mx-5 mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700">
                       {stationActionError}
                     </div>
                   )}
 
-                  <div className="mt-4 overflow-x-auto">
-                    <table className="data-table w-full table-auto text-sm">
+                  <div className="overflow-x-auto px-5 pb-2 pt-3">
+                    <table className="data-table w-full table-auto">
                       <thead>
-                        <tr className="text-left text-xs text-gray-600 border-b border-gray-100">
-                          <th className="py-2 px-3">STATION CODE</th>
-                          <th className="py-2 px-3">NAME</th>
-                          <th className="py-2 px-3">STATUS</th>
-                          <th className="py-2 px-3">ACTIONS</th>
+                        <tr className="text-left">
+                          <th className="px-3">STATION CODE</th>
+                          <th className="px-3">NAME</th>
+                          <th className="px-3">STATUS</th>
+                          <th className="px-3 text-right">ACTIONS</th>
                         </tr>
                       </thead>
                       <tbody>
                         {isLoadingStations ? (
-                          <tr>
-                            <td colSpan={4} className="py-8 text-center text-sm text-gray-500">
-                              Loading stations...
-                            </td>
-                          </tr>
+                          Array.from({ length: 3 }).map((_, row) => (
+                            <tr key={row}>
+                              {[40, 36, 20, 14].map((width, col) => (
+                                <td key={col} className="px-3">
+                                  <div className="h-3.5 animate-pulse rounded bg-gray-100" style={{ width: `${width * 2}px` }} />
+                                </td>
+                              ))}
+                            </tr>
+                          ))
                         ) : stationsError ? (
                           <tr>
                             <td colSpan={4} className="py-8 text-center text-sm text-red-600">
@@ -452,45 +510,42 @@ export default function GamingSettings() {
                           </tr>
                         ) : stations.length === 0 ? (
                           <tr>
-                            <td colSpan={4} className="py-8 text-center text-sm text-gray-500">
-                              No stations found for this category.
+                            <td colSpan={4} className="py-14 text-center">
+                              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 text-gray-400">
+                                <Monitor size={22} />
+                              </div>
+                              <div className="mt-3 text-sm font-medium text-gray-900">No stations yet</div>
+                              <div className="mt-1 text-xs text-gray-500">Add a station to this category to start taking bookings.</div>
                             </td>
                           </tr>
                         ) : (
                           stations.map((station) => (
-                            <tr
-                              key={station.id}
-                              className="border-b border-gray-100 transition-colors duration-300 hover:bg-gray-50/80"
-                            >
-                              <td className="py-2 px-3 align-top text-gray-700">
+                            <tr key={station.id}>
+                              <td className="px-3 text-[12px] tabular-nums text-gray-500">
                                 {station.stationCode}
                               </td>
-                              <td className="py-2 px-3 align-top text-gray-900 font-medium">
+                              <td className="px-3 text-[13px] font-semibold text-gray-900">
                                 {station.name}
                               </td>
-                              <td className="py-2 px-3 align-top">
+                              <td className="px-3">
                                 <span
-                                  className={`flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
+                                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
                                     station.isActive
                                       ? "bg-emerald-50 text-emerald-700"
                                       : "bg-gray-100 text-gray-600"
                                   }`}
                                 >
-                                  {station.isActive ? (
-                                    <CheckCircle2 size={12} />
-                                  ) : (
-                                    <XCircle size={12} />
-                                  )}
+                                  <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" />
                                   {station.isActive ? "Active" : "Inactive"}
                                 </span>
                               </td>
-                              <td className="py-2 px-3 align-top">
-                                <div className="flex items-center gap-2">
+                              <td className="px-3">
+                                <div className="flex items-center justify-end gap-2">
                                   <button
                                     type="button"
                                     title="Edit"
                                     onClick={() => openEditStationModal(station)}
-                                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-gray-200 text-gray-600 transition hover:bg-gray-50"
+                                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 transition hover:bg-gray-50"
                                   >
                                     <Pencil size={14} />
                                   </button>
@@ -503,7 +558,7 @@ export default function GamingSettings() {
                                       setStationActionError("");
                                       setStationConfirmTarget({ station });
                                     }}
-                                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-red-200 text-red-700 transition hover:bg-red-50 disabled:opacity-50"
+                                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-red-200 text-red-700 transition hover:bg-red-50 disabled:opacity-50"
                                   >
                                     <Trash2 size={14} />
                                   </button>
@@ -518,41 +573,43 @@ export default function GamingSettings() {
                 </div>
 
                 {/* Slot Configuration */}
-                <div className="surface-panel rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-all duration-300 hover:shadow-md">
-                  <div className="flex items-center gap-2">
-                    <Clock size={16} className="text-blue-700" />
-                    <h2 className="text-base font-semibold text-gray-900">
-                      {activeCategory.name} Slot Configuration
-                    </h2>
+                <div className="surface-panel overflow-hidden">
+                  <div className="flex items-center gap-3 border-b border-gray-100 px-5 py-4">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-[#315bea]">
+                      <Clock size={18} />
+                    </div>
+                    <div>
+                      <h2 className="font-semibold text-gray-900" style={{ fontSize: 14 }}>
+                        {activeCategory.name} slot configuration
+                      </h2>
+                      <p className="text-gray-500" style={{ fontSize: 11.5 }}>
+                        Define booking hours, slot length and price for every {activeCategory.name} station. Saving regenerates all bookable slots in this category.
+                      </p>
+                    </div>
                   </div>
-                  <p className="mt-1 text-sm text-gray-500">
-                    Define booking hours, slot length, and price for every{" "}
-                    {activeCategory.name} station. Saving regenerates all bookable slots in
-                    this category.
-                  </p>
 
                   {isLoadingSlotConfig ? (
-                    <div className="flex items-center justify-center py-8 text-sm text-gray-500">
-                      <Loader2 size={18} className="mr-2 animate-spin text-blue-700" />
+                    <div className="flex items-center justify-center py-10 text-sm text-gray-500">
+                      <Loader2 size={18} className="mr-2 animate-spin text-[#315bea]" />
                       Loading configuration...
                     </div>
                   ) : (
-                    <div className="mt-4">
+                    <div className="p-5">
                       {slotConfigError && (
-                        <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                        <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-red-700" style={{ fontSize: 12 }}>
                           {slotConfigError}
                         </div>
                       )}
 
                       {slotConfigSuccess && (
-                        <div className="mb-4 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+                        <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-700" style={{ fontSize: 12 }}>
                           {slotConfigSuccess}
                         </div>
                       )}
 
                       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
                         <div>
-                          <label className="mb-1 block text-sm font-medium text-gray-700">
+                          <label className="mb-1.5 block font-semibold text-gray-700" style={{ fontSize: 12 }}>
                             Start Time
                           </label>
                           <input
@@ -564,7 +621,7 @@ export default function GamingSettings() {
                                 startTime: event.target.value,
                               }))
                             }
-                            className="field-control w-full rounded-md border border-gray-200 px-3 py-2 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                            className="field-control w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 shadow-sm outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-50" style={{ fontSize: 13 }}
                           />
                           {slotFormErrors.startTime && (
                             <p className="mt-1 text-xs text-red-600">{slotFormErrors.startTime}</p>
@@ -572,7 +629,7 @@ export default function GamingSettings() {
                         </div>
 
                         <div>
-                          <label className="mb-1 block text-sm font-medium text-gray-700">
+                          <label className="mb-1.5 block font-semibold text-gray-700" style={{ fontSize: 12 }}>
                             End Time
                           </label>
                           <input
@@ -584,7 +641,7 @@ export default function GamingSettings() {
                                 endTime: event.target.value,
                               }))
                             }
-                            className="field-control w-full rounded-md border border-gray-200 px-3 py-2 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                            className="field-control w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 shadow-sm outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-50" style={{ fontSize: 13 }}
                           />
                           {slotFormErrors.endTime && (
                             <p className="mt-1 text-xs text-red-600">{slotFormErrors.endTime}</p>
@@ -592,7 +649,7 @@ export default function GamingSettings() {
                         </div>
 
                         <div>
-                          <label className="mb-1 block text-sm font-medium text-gray-700">
+                          <label className="mb-1.5 block font-semibold text-gray-700" style={{ fontSize: 12 }}>
                             Duration (min)
                           </label>
                           <input
@@ -606,7 +663,7 @@ export default function GamingSettings() {
                                 slotDurationMinutes: event.target.value,
                               }))
                             }
-                            className="field-control w-full rounded-md border border-gray-200 px-3 py-2 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                            className="field-control w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 shadow-sm outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-50" style={{ fontSize: 13 }}
                           />
                           {slotFormErrors.slotDurationMinutes && (
                             <p className="mt-1 text-xs text-red-600">
@@ -616,7 +673,7 @@ export default function GamingSettings() {
                         </div>
 
                         <div>
-                          <label className="mb-1 block text-sm font-medium text-gray-700">
+                          <label className="mb-1.5 block font-semibold text-gray-700" style={{ fontSize: 12 }}>
                             Gap (min)
                           </label>
                           <input
@@ -630,7 +687,7 @@ export default function GamingSettings() {
                                 slotGapMinutes: event.target.value,
                               }))
                             }
-                            className="field-control w-full rounded-md border border-gray-200 px-3 py-2 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                            className="field-control w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 shadow-sm outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-50" style={{ fontSize: 13 }}
                           />
                           {slotFormErrors.slotGapMinutes && (
                             <p className="mt-1 text-xs text-red-600">
@@ -640,7 +697,7 @@ export default function GamingSettings() {
                         </div>
 
                         <div>
-                          <label className="mb-1 block text-sm font-medium text-gray-700">
+                          <label className="mb-1.5 block font-semibold text-gray-700" style={{ fontSize: 12 }}>
                             Price per Slot (LKR)
                           </label>
                           <input
@@ -654,7 +711,7 @@ export default function GamingSettings() {
                                 price: event.target.value,
                               }))
                             }
-                            className="field-control w-full rounded-md border border-gray-200 px-3 py-2 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                            className="field-control w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 shadow-sm outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-50" style={{ fontSize: 13 }}
                           />
                           {slotFormErrors.price && (
                             <p className="mt-1 text-xs text-red-600">{slotFormErrors.price}</p>
@@ -662,7 +719,7 @@ export default function GamingSettings() {
                         </div>
                       </div>
 
-                      <div className="mt-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                      <div className="mt-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-amber-800" style={{ fontSize: 11.5 }}>
                         <AlertTriangle size={14} className="mt-0.5 shrink-0" />
                         Saving deletes and regenerates every bookable slot across all active{" "}
                         {activeCategory.name} stations. Do this with care if there are already
@@ -674,7 +731,7 @@ export default function GamingSettings() {
                           type="button"
                           disabled={isSavingSlotConfig}
                           onClick={handleSaveSlotConfig}
-                          className="action-primary inline-flex cursor-pointer items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-800 disabled:opacity-60"
+                          className="action-primary cursor-pointer disabled:opacity-60"
                         >
                           {isSavingSlotConfig ? (
                             <Loader2 size={14} className="animate-spin" />
@@ -702,12 +759,12 @@ export default function GamingSettings() {
             }}
           >
             <div className="flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-              <div className="flex items-start justify-between border-b border-gray-200 px-6 py-4">
+              <div className="flex items-center justify-between px-6 py-4 text-white" style={{ background: "linear-gradient(135deg, #1b2b4a 0%, #0f1b33 100%)" }}>
                 <div>
-                  <h2 className="text-lg font-semibold text-gray-900">
-                    {stationFormModal.mode === "create" ? "New Station" : "Edit Station"}
+                  <h2 className="font-semibold leading-tight" style={{ fontSize: 14 }}>
+                    {stationFormModal.mode === "create" ? "New station" : "Edit station"}
                   </h2>
-                  <p className="text-sm text-gray-500">
+                  <p className="text-blue-100/60" style={{ fontSize: 11 }}>
                     {stationFormModal.mode === "create"
                       ? `Add a new ${activeCategory?.name ?? ""} station.`
                       : "Update this station's details."}
@@ -717,7 +774,7 @@ export default function GamingSettings() {
                   type="button"
                   onClick={closeStationFormModal}
                   disabled={isSavingStation}
-                  className="cursor-pointer rounded-lg p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-gray-700 disabled:opacity-50"
+                  className="cursor-pointer rounded-lg p-1.5 text-blue-100/70 transition hover:bg-white/10 hover:text-white disabled:opacity-50"
                 >
                   <X size={18} />
                 </button>
@@ -731,13 +788,13 @@ export default function GamingSettings() {
                 )}
 
                 <div>
-                  <label className="mb-1 block text-sm font-medium text-gray-700">Name</label>
+                  <label className="mb-1.5 block font-semibold text-gray-700" style={{ fontSize: 12 }}>Name</label>
                   <input
                     value={stationForm.name}
                     onChange={(event) =>
                       setStationForm((current) => ({ ...current, name: event.target.value }))
                     }
-                    className="field-control w-full rounded-md border border-gray-200 px-3 py-2 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className="field-control w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 shadow-sm outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-50" style={{ fontSize: 13 }}
                     placeholder="e.g. Gaming PC 1"
                   />
                   {stationFormErrors.name && (
@@ -753,7 +810,7 @@ export default function GamingSettings() {
                     aria-checked={stationForm.isActive}
                     disabled={isSavingStation}
                     onClick={() => setStationForm((current) => ({ ...current, isActive: !current.isActive }))}
-                    className={`relative h-6 w-11 rounded-full transition disabled:opacity-50 ${stationForm.isActive ? "bg-blue-700" : "bg-gray-300"}`}
+                    className={`relative h-6 w-11 rounded-full transition disabled:opacity-50 ${stationForm.isActive ? "bg-[#315bea]" : "bg-gray-300"}`}
                   >
                     <span className={`absolute top-1 h-4 w-4 rounded-full bg-white transition ${stationForm.isActive ? "left-6" : "left-1"}`} />
                   </button>
@@ -765,7 +822,7 @@ export default function GamingSettings() {
                   type="button"
                   disabled={isSavingStation}
                   onClick={closeStationFormModal}
-                  className="cursor-pointer rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
+                  className="action-secondary cursor-pointer disabled:opacity-50"
                 >
                   Cancel
                 </button>
@@ -773,7 +830,7 @@ export default function GamingSettings() {
                   type="button"
                   disabled={isSavingStation}
                   onClick={handleSaveStation}
-                  className="action-primary inline-flex cursor-pointer items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-800 disabled:opacity-60"
+                  className="action-primary cursor-pointer disabled:opacity-60"
                 >
                   {isSavingStation && <Loader2 size={14} className="animate-spin" />}
                   {stationFormModal.mode === "create" ? "Create Station" : "Save Changes"}
@@ -819,7 +876,7 @@ export default function GamingSettings() {
                   type="button"
                   disabled={busyStationId === stationConfirmTarget.station.id}
                   onClick={() => setStationConfirmTarget(null)}
-                  className="cursor-pointer rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
+                  className="action-secondary cursor-pointer disabled:opacity-50"
                 >
                   Cancel
                 </button>

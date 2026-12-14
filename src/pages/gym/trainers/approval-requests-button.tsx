@@ -35,10 +35,11 @@ export default function ApprovalRequestsButton({ onChanged }: { onChanged: () =>
     <button type="button" onClick={() => { setOpen(true); void refresh(); }}
       aria-label={`Trainer Approval Requests, ${failed ? "pending count unavailable" : count === null ? "loading pending count" : `${count} pending`}`}
       title={failed ? "Unable to refresh pending count. Open to view requests." : "View pending trainer approval requests"}
-      className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-blue-200 bg-white px-3 py-2 text-sm font-medium text-blue-900 hover:bg-blue-50">
+      className="inline-flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl border border-gray-200 bg-white px-3.5 font-medium text-[#17243b] shadow-sm transition hover:border-gray-300 hover:bg-gray-50"
+      style={{ minHeight: 44, fontSize: 12.5 }}>
       <ClipboardCheck size={16} aria-hidden="true" />
-      Trainer Approval Requests
-      <span aria-hidden="true" className="flex min-h-6 min-w-6 items-center justify-center rounded-full bg-blue-900 px-1.5 text-xs font-bold text-white">
+      Approval requests
+      <span aria-hidden="true" className="flex min-h-5 min-w-5 items-center justify-center rounded-full bg-[#315bea] px-1.5 font-bold text-white" style={{ fontSize: 10.5 }}>
         {failed ? "?" : count === null ? <Loader2 size={12} className="animate-spin" /> : count}
       </span>
     </button>

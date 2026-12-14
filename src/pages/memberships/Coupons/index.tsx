@@ -1,5 +1,6 @@
 import { useFeedbackState } from "@/lib/use-feedback-state";
 import Alert from "@/components/ui/alert";
+import { getEnv } from "@/env";
 import { getCouponCodes } from "@/services/auth-api";
 import { sendBulkSms, sendSingleSms } from "@/services/members-api";
 import {
@@ -222,6 +223,9 @@ export default function MembershipCoupons() {
 
   useEffect(() => {
     void handleFetchCoupons();
+    const refreshOnFocus = () => { void handleFetchCoupons(); };
+    window.addEventListener("focus", refreshOnFocus);
+    return () => window.removeEventListener("focus", refreshOnFocus);
   }, [handleFetchCoupons]);
 
   /* =========================================================== ALERT =========================================================== */
@@ -395,26 +399,48 @@ export default function MembershipCoupons() {
         return;
       }
 
-      const memberName =
-        coupon.userName?.trim() ||
-        "Member";
-
       const couponCode =
         coupon.couponCode?.trim() || "";
 
-      const offerName =
-        coupon.offerName?.trim() ||
-        "Member discount";
+      const env = getEnv();
+      const offerDays = env.BADMINTON_OFFER_DAYS;
+      const start = new Date(`${env.BADMINTON_OFFER_START_DATE}T00:00:00+05:30`);
+      const cutoff = start.getTime() + offerDays * 86_400_000;
+      if (!Number.isInteger(offerDays) || offerDays < 1 || offerDays > 365 || !Number.isFinite(cutoff) || Date.now() >= cutoff) {
+        setPageAlert({
+          visible: true,
+          variant: "error",
+          title: "Booking Offer Unavailable",
+          description: "Check the configured dates before sharing this offer.",
+        });
+        return;
+      }
+      const lastBookingDay = new Intl.DateTimeFormat("en-GB", {
+        day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Colombo",
+      }).format(cutoff - 1);
 
-      const message =
-        `Hello ${memberName}, ` +
-        `Thank you for being a valued KVK Arena member! 🎉 ` +
-        `Here is your exclusive member coupon: ` +
-        `🎟 Coupon Code: ${couponCode} ` +
-        `Offer: ${offerName} ` +
-        `You can use this coupon to receive your KVK Arena member discount. ` +
-        `Please present or enter this coupon when using our services. ` +
-        `Thank you, KVK Arena Team`;
+      const message = [
+        `Hi ${coupon.userName?.trim() || "Member"},`,
+        "",
+        "*Good news! You've received a badminton coupon from KVK Arena!*",
+        "",
+        `Your coupon code: *${couponCode}*`,
+        "",
+        "- Valid for registered members only",
+        "- One-time use",
+        `- Expires on *${lastBookingDay}*`,
+        "",
+        "*Book now:*",
+        "https://kvk-arena-main.2dcoders.workers.dev/members/badminton",
+        "",
+        "Select your session, check availability, enter your details, and apply the coupon code.",
+        "",
+        "*Please note:* Bookings are confirmed on a first-come, first-served basis and are subject to session availability.",
+        "",
+        "Complete your payment and upload the payment slip within *24 hours of booking*.",
+        "",
+        "Hurry! The offer expires soon!",
+      ].join("\n");
 
       const whatsappUrl =
         `https://wa.me/${phone}` +

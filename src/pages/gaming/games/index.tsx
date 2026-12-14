@@ -213,44 +213,145 @@ export default function GamingGames() {
   };
 
   return (
-    <div className="page-container space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-900"><Gamepad2 size={24} /></span>
-          <div><h1 className="page-heading">Games</h1><p className="mt-1 text-sm text-slate-500">Manage your gaming catalog and availability.</p></div>
-        </div>
-        <div className="flex items-center gap-3">
-          <button type="button" title="Refresh page" onClick={() => window.location.reload()} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"><RefreshCw size={18} />Refresh</button>
-          <button type="button" onClick={openCreateModal} className="action-primary inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold"><Plus size={18} />New Game</button>
-        </div>
-      </div>
-      <div className="surface-panel overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 p-5">
-          <div className="flex rounded-xl bg-slate-100 p-1" aria-label="Game status filter">
-            {(["active", "inactive"] as const).map((status) => <button key={status} type="button" aria-pressed={tab === status} onClick={() => setTab(status)} className={`h-9 rounded-lg px-4 text-sm font-semibold transition ${tab === status ? "bg-white text-blue-900 shadow-sm" : "text-slate-500 hover:text-slate-900"}`}>{status === "active" ? "Active" : "Inactive"}</button>)}
+    <div className="page-container">
+      <div className="space-y-6">
+        {/* Header */}
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="eyebrow">Gaming</p>
+            <h1 className="page-heading">Games</h1>
+            <p className="mt-1.5 text-sm text-gray-500">Manage your gaming catalog and availability.</p>
           </div>
-          <div className="flex w-full items-center gap-3 sm:w-auto">
-            <div className="relative min-w-0 flex-1 sm:w-72"><Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input aria-label="Search games" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Search games..." className="field-control h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" /></div>
+          <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto sm:flex-nowrap">
+            <div className="relative w-full sm:w-[300px]">
+              <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+              <input
+                aria-label="Search games"
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+                placeholder="Search games"
+                className="field-control w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-10 pr-9 shadow-sm outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-50"
+                style={{ minHeight: 44 }}
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm("")}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+            <button type="button" onClick={openCreateModal} className="action-primary shrink-0 cursor-pointer" style={{ minHeight: 44 }}>
+              <Plus size={14} />
+              New Game
+            </button>
           </div>
         </div>
-        {error && <p role="alert" className="m-5 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-sm">
-            <caption className="sr-only">{tab === "active" ? "Active" : "Inactive"} gaming catalog</caption>
-            <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500"><tr><th scope="col" className="px-6 py-4">Game</th><th scope="col" className="px-6 py-4">Description</th><th scope="col" className="px-6 py-4">Status</th><th scope="col" className="px-6 py-4 text-right">Actions</th></tr></thead>
-            <tbody className="divide-y divide-slate-100">
-              {isLoading ? <tr><td colSpan={4} className="px-6 py-16 text-center text-slate-500"><Loader2 size={20} className="mr-2 inline animate-spin text-blue-700" />Loading games...</td></tr>
-                : !filteredGames.length ? <tr><td colSpan={4} className="px-6 py-16 text-center text-slate-500">{error ? "Games could not be loaded. Try refreshing." : "No games found."}</td></tr>
-                : filteredGames.map((game) => <tr key={game.id} className="transition hover:bg-blue-50/30">
-                  <td className="px-6 py-4"><div className="flex items-center gap-3"><div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50">{game.image ? <img src={`data:image/png;base64,${game.image}`} alt="" className="h-full w-full object-cover" /> : <ImageOff size={20} className="text-slate-400" />}</div><span className="font-semibold text-slate-900">{game.name}</span></div></td>
-                  <td className="max-w-sm px-6 py-4"><p className="line-clamp-2 leading-6 text-slate-500" title={game.description}>{game.description || "?"}</p></td>
-                  <td className="px-6 py-4"><span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${game.isActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}><span className={`h-1.5 w-1.5 rounded-full ${game.isActive ? "bg-emerald-500" : "bg-slate-400"}`} />{game.isActive ? "Active" : "Inactive"}</span></td>
-                  <td className="px-6 py-4"><div className="flex justify-end gap-2"><button type="button" title="Edit game" aria-label={`Edit ${game.name}`} onClick={() => openEditModal(game)} disabled={busyId === game.id} className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50"><Pencil size={16} /></button><button type="button" title="Delete game" aria-label={`Delete ${game.name}`} disabled={busyId === game.id} onClick={() => { setActionError(""); setConfirmTarget({ game }); }} className="flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 text-red-600 transition hover:bg-red-50 disabled:opacity-50"><Trash2 size={16} /></button></div></td>
-                </tr>)}
-            </tbody>
-          </table>
+
+        {/* Filters */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1.5" aria-label="Game status filter">
+            {(["active", "inactive"] as const).map((status) => (
+              <button
+                key={status}
+                type="button"
+                aria-pressed={tab === status}
+                onClick={() => setTab(status)}
+                style={{ fontSize: 12, lineHeight: "16px" }}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 font-medium transition ${
+                  tab === status ? "bg-gray-900 text-white shadow-sm" : "bg-gray-100 text-gray-600 hover:bg-gray-200/70"
+                }`}
+              >
+                {status === "active" ? "Active" : "Inactive"}
+                {tab === status && !isLoading && <span className="text-white/60">{filteredGames.length}</span>}
+              </button>
+            ))}
+          </div>
+          <button type="button" onClick={() => void loadGames()} disabled={isLoading} className="action-secondary inline-flex cursor-pointer items-center gap-1.5 disabled:opacity-50">
+            <RefreshCw size={13} className={isLoading ? "animate-spin" : ""} />
+            Refresh
+          </button>
         </div>
-        <div className="border-t border-slate-200 px-6 py-4 text-xs text-slate-500">{isLoading ? "Loading catalog" : `${filteredGames.length} ${filteredGames.length === 1 ? "game" : "games"}${normalizedSearchTerm ? " matching your search" : ` ? ${tab === "active" ? "Active" : "Inactive"} catalog`}`}</div>
+
+        {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700">{error}</p>}
+
+        {/* Games */}
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {isLoading ? (
+            Array.from({ length: 3 }).map((_, index) => (
+              <div key={index} className="surface-panel overflow-hidden">
+                <div className="h-40 animate-pulse bg-gray-100" />
+                <div className="space-y-3 p-5">
+                  <div className="h-3 w-full animate-pulse rounded bg-gray-100" />
+                  <div className="h-3 w-2/3 animate-pulse rounded bg-gray-100" />
+                </div>
+              </div>
+            ))
+          ) : !filteredGames.length ? (
+            <div className="surface-panel col-span-full py-16 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 text-gray-400">
+                <Gamepad2 size={22} />
+              </div>
+              <div className="mt-3 text-sm font-medium text-gray-900">{error ? "Games could not be loaded" : "No games found"}</div>
+              <div className="mt-1 text-xs text-gray-500">{error ? "Try refreshing." : "Try a different search or add a new game."}</div>
+            </div>
+          ) : (
+            filteredGames.map((game) => (
+              <article key={game.id} className="surface-panel group flex flex-col overflow-hidden transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg">
+                <div className="relative h-40 overflow-hidden" style={{ background: "linear-gradient(135deg, #1b2b4a 0%, #0f1b33 100%)" }}>
+                  {game.image ? (
+                    <img src={`data:image/png;base64,${game.image}`} alt="" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+                  ) : (
+                    <div className="flex h-full items-center justify-center text-white/30"><ImageOff size={28} /></div>
+                  )}
+                  <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#0c1528]/80 to-transparent" />
+                  <span
+                    className={`absolute right-3 top-3 inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-semibold backdrop-blur ${
+                      game.isActive ? "bg-emerald-500/90 text-white" : "bg-slate-900/70 text-slate-200"
+                    }`}
+                    style={{ fontSize: 10.5 }}
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-current opacity-80" />
+                    {game.isActive ? "Active" : "Inactive"}
+                  </span>
+                  <h2 className="absolute bottom-3 left-4 right-4 truncate font-semibold text-white" style={{ fontSize: 14 }}>{game.name}</h2>
+                </div>
+                <div className="flex flex-1 flex-col p-5">
+                  <p className="line-clamp-3 text-gray-600" style={{ fontSize: 12.5, lineHeight: "18px" }} title={game.description}>
+                    {game.description || "No description"}
+                  </p>
+                  <div className="mt-auto flex items-center justify-end gap-2 border-t border-gray-100 pt-4" style={{ marginTop: 16 }}>
+                    <button
+                      type="button"
+                      title="Edit game"
+                      aria-label={`Edit ${game.name}`}
+                      onClick={() => openEditModal(game)}
+                      disabled={busyId === game.id}
+                      className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
+                      style={{ fontSize: 12 }}
+                    >
+                      <Pencil size={13} />
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      title="Delete game"
+                      aria-label={`Delete ${game.name}`}
+                      disabled={busyId === game.id}
+                      onClick={() => { setActionError(""); setConfirmTarget({ game }); }}
+                      className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-red-200 text-red-700 transition hover:bg-red-50 disabled:opacity-50"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                </div>
+              </article>
+            ))
+          )}
+        </div>
       </div>
 
       {formModal &&
@@ -262,12 +363,12 @@ export default function GamingGames() {
             }}
           >
             <div role="dialog" aria-modal="true" aria-labelledby="game-form-title" className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-              <div className="flex items-start justify-between border-b border-gray-200 px-6 py-4">
+              <div className="flex items-center justify-between px-6 py-4 text-white" style={{ background: "linear-gradient(135deg, #1b2b4a 0%, #0f1b33 100%)" }}>
                 <div>
-                  <h2 id="game-form-title" className="text-lg font-semibold text-gray-900">
-                    {formModal.mode === "create" ? "New Game" : "Edit Game"}
+                  <h2 id="game-form-title" className="font-semibold leading-tight" style={{ fontSize: 14 }}>
+                    {formModal.mode === "create" ? "New game" : "Edit game"}
                   </h2>
-                  <p className="text-sm text-gray-500">
+                  <p className="text-blue-100/60" style={{ fontSize: 11 }}>
                     {formModal.mode === "create"
                       ? "Add a new game to the catalog."
                       : "Update this game's details."}
@@ -277,7 +378,7 @@ export default function GamingGames() {
                   type="button"
                   onClick={closeFormModal}
                   disabled={isSaving}
-                  className="cursor-pointer rounded-lg p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-gray-700 disabled:opacity-50"
+                  className="cursor-pointer rounded-lg p-1.5 text-blue-100/70 transition hover:bg-white/10 hover:text-white disabled:opacity-50"
                 >
                   <X size={18} />
                 </button>
@@ -349,8 +450,8 @@ export default function GamingGames() {
                   />
                 </div>
                 <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 p-4">
-                  <div><p className="text-sm font-semibold text-slate-700">Game status</p><p className="mt-1 text-xs text-slate-500">{form.isActive ? "Active ? Available for bookings" : "Inactive ? Hidden from new bookings"}</p></div>
-                  <button type="button" role="switch" aria-label="Game active" aria-checked={form.isActive} disabled={isSaving} onClick={() => setForm((current) => ({ ...current, isActive: !current.isActive }))} className={`relative h-6 w-11 shrink-0 rounded-full transition disabled:opacity-50 ${form.isActive ? "bg-blue-700" : "bg-slate-300"}`}><span className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow-sm transition ${form.isActive ? "left-6" : "left-1"}`} /></button>
+                  <div><p className="text-sm font-semibold text-slate-700">Game status</p><p className="mt-1 text-xs text-slate-500">{form.isActive ? "Active · Available for bookings" : "Inactive · Hidden from new bookings"}</p></div>
+                  <button type="button" role="switch" aria-label="Game active" aria-checked={form.isActive} disabled={isSaving} onClick={() => setForm((current) => ({ ...current, isActive: !current.isActive }))} className={`relative h-6 w-11 shrink-0 rounded-full transition disabled:opacity-50 ${form.isActive ? "bg-[#315bea]" : "bg-slate-300"}`}><span className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow-sm transition ${form.isActive ? "left-6" : "left-1"}`} /></button>
                 </div>
               </div>
 
@@ -359,7 +460,7 @@ export default function GamingGames() {
                   type="button"
                   disabled={isSaving}
                   onClick={closeFormModal}
-                  className="cursor-pointer h-11 rounded-xl border border-gray-200 px-4 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
+                  className="action-secondary cursor-pointer disabled:opacity-50"
                 >
                   Cancel
                 </button>
@@ -367,7 +468,7 @@ export default function GamingGames() {
                   type="button"
                   disabled={isSaving}
                   onClick={handleSave}
-                  className="action-primary inline-flex cursor-pointer items-center gap-2 h-11 rounded-xl bg-blue-700 px-4 text-sm font-medium text-white transition hover:bg-blue-800 disabled:opacity-60"
+                  className="action-primary cursor-pointer disabled:opacity-60"
                 >
                   {isSaving && <Loader2 size={14} className="animate-spin" />}
                   {formModal.mode === "create" ? "Create Game" : "Save Changes"}
@@ -381,9 +482,9 @@ export default function GamingGames() {
       {confirmTarget && createPortal(
         <div className="fixed inset-0 z-60 flex items-center justify-center bg-slate-950/60 px-4 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget && !busyId) setConfirmTarget(null); }}>
           <div role="dialog" aria-modal="true" aria-labelledby="delete-game-title" className="w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow-2xl">
-            <div className="flex items-start gap-3 px-6 pt-6"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600"><AlertTriangle size={20} /></span><div><h2 id="delete-game-title" className="text-lg font-semibold text-slate-900">Delete game</h2><p className="mt-1 text-sm leading-6 text-slate-500">Permanently delete <span className="font-medium text-slate-900">{confirmTarget.game.name}</span>? This cannot be undone.</p></div></div>
+            <div className="flex items-start gap-3 px-6 pt-6"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600"><AlertTriangle size={20} /></span><div><h2 id="delete-game-title" className="text-base font-semibold text-slate-900">Delete game</h2><p className="mt-1 text-sm leading-6 text-slate-500">Permanently delete <span className="font-medium text-slate-900">{confirmTarget.game.name}</span>? This cannot be undone.</p></div></div>
             {actionError && <p role="alert" className="mx-6 mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{actionError}</p>}
-            <div className="mt-6 flex justify-end gap-3 border-t border-slate-100 px-6 py-4"><button type="button" disabled={!!busyId} onClick={() => setConfirmTarget(null)} className="h-11 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-600 disabled:opacity-50">Cancel</button><button type="button" disabled={!!busyId} onClick={handleConfirmAction} className="inline-flex h-11 items-center gap-2 rounded-xl bg-red-600 px-4 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-50">{busyId && <Loader2 size={16} className="animate-spin" />}Delete game</button></div>
+            <div className="mt-6 flex justify-end gap-3 border-t border-slate-100 px-6 py-4"><button type="button" disabled={!!busyId} onClick={() => setConfirmTarget(null)} className="action-secondary cursor-pointer disabled:opacity-50">Cancel</button><button type="button" disabled={!!busyId} onClick={handleConfirmAction} className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-50">{busyId && <Loader2 size={16} className="animate-spin" />}Delete game</button></div>
           </div>
         </div>, document.body,
       )}

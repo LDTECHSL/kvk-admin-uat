@@ -2,7 +2,21 @@ import { notify } from "@/lib/notifications";
 import { useFeedbackState } from "@/lib/use-feedback-state";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Search, Eye, RotateCcw, Trash2, X, AlertTriangle, Loader2, Users } from "lucide-react";
+import {
+  AlertTriangle,
+  ChevronLeft,
+  ChevronRight,
+  Dumbbell,
+  Eye,
+  Loader2,
+  RotateCcw,
+  Search,
+  Trash2,
+  UserCheck,
+  UserX,
+  Users,
+  X,
+} from "lucide-react";
 import AssignedMembersModal, { type AssignedMember } from "./assigned-members-modal";
 import ApprovalRequestsButton from "./approval-requests-button";
 import {
@@ -36,6 +50,31 @@ const PAYMENT_STATUS_OPTIONS: { value: string; label: string }[] = [
   { value: "4", label: "Completed" },
   { value: "5", label: "Cancelled" },
 ];
+
+const AVATAR_COLORS = ["#315bea", "#2748c4", "#1e3a9f", "#17243b", "#0f1b33", "#3d4f73"];
+const avatarColor = (name: string) =>
+  AVATAR_COLORS[Array.from(name).reduce((sum, char) => sum + char.charCodeAt(0), 0) % AVATAR_COLORS.length];
+
+const paymentTone = (status: number) =>
+  status === 2 || status === 4
+    ? "bg-[#17243b] text-white ring-[#17243b]"
+    : status === 1
+      ? "bg-blue-50 text-blue-700 ring-blue-100"
+      : status === 3
+        ? "bg-red-50 text-red-700 ring-red-100"
+        : "bg-slate-100 text-slate-700 ring-slate-200";
+
+// A compact window of page numbers around the current page.
+const pageWindow = (page: number, totalPages: number) => {
+  const pages = new Set([1, totalPages, page - 1, page, page + 1]);
+  const sorted = Array.from(pages).filter((n) => n >= 1 && n <= totalPages).sort((a, b) => a - b);
+  const out: (number | "gap")[] = [];
+  sorted.forEach((n, index) => {
+    if (index > 0 && n - sorted[index - 1] > 1) out.push("gap");
+    out.push(n);
+  });
+  return out;
+};
 
 const statusBadgeClasses = (trainer: { isDeleted: boolean; membershipStatus: string }) => {
   if (trainer.isDeleted) return "bg-red-50 text-red-700";
@@ -211,295 +250,354 @@ export default function GymTrainers() {
     }
   };
 
+  const rosterCount = (trainerId: string) => assignedMembers.filter((member) => member.trainerId === trainerId).length;
+  const stats = [
+    { label: "Total trainers", value: String(activeCount), icon: Dumbbell, color: "#315bea" },
+    {
+      label: "Active now",
+      value: String(trainers.filter((trainer) => !trainer.isDeleted && (trainer.membershipStatus || "").toLowerCase() === "active").length),
+      icon: UserCheck,
+      color: "#2748c4",
+    },
+    { label: "Members assigned", value: String(assignedMembers.length), icon: Users, color: "#1e3a9f" },
+    {
+      label: "Without members",
+      value: String(trainers.filter((trainer) => !trainer.isDeleted && rosterCount(trainer.id) === 0).length),
+      icon: UserX,
+      color: "#17243b",
+    },
+  ];
+
+  const selectClass =
+    "field-control rounded-lg border border-gray-200 bg-white px-2.5 text-[#17243b] shadow-sm outline-none transition hover:border-gray-300 focus:border-blue-400";
+  const iconButton =
+    "flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 transition hover:bg-gray-50 disabled:opacity-50";
+
   return (
     <div className="page-container">
-      <div className="space-y-4">
-        <div className="flex items-start justify-between gap-4 flex-wrap">
+      <div className="space-y-6">
+        {/* Header */}
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="page-heading">
-              Trainers
-            </h1>
-            <p className="text-sm text-gray-500 mt-1">
-              View gym trainers and manage soft-deleted records
-            </p>
+            <p className="eyebrow">Gym</p>
+            <h1 className="page-heading">Trainers</h1>
+            <p className="mt-1.5 text-sm text-gray-500">View gym trainers and manage soft-deleted records.</p>
           </div>
-
-          <div className="w-full max-w-md">
-            <div className="flex items-center gap-2 bg-white border border-gray-200 rounded-md px-3 py-2 text-sm shadow-sm transition-all duration-300 hover:shadow-md hover:border-gray-300">
-              <Search size={16} className="text-gray-400" />
-              <input
-                value={searchTerm}
-                onChange={(event) => setSearchTerm(event.target.value)}
-                className="field-control w-full outline-none text-sm"
-                placeholder="Search by name, membership no, email, or phone..."
-              />
-            </div>
+          <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto sm:flex-nowrap">
+          <ApprovalRequestsButton onChanged={() => { void loadTrainers(); }} />
+          <div className="relative w-full sm:w-[340px]">
+            <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+            <input
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+              className="field-control w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-10 pr-9 shadow-sm outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-50"
+              style={{ minHeight: 44 }}
+              placeholder="Search name, membership no, email or phone"
+            />
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => setSearchTerm("")}
+                aria-label="Clear search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
           </div>
         </div>
 
         {actionError && (
-          <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-            {actionError}
-          </div>
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700">{actionError}</div>
         )}
-
-        <div className="flex flex-wrap items-center gap-2">
-          <ApprovalRequestsButton onChanged={() => { void loadTrainers(); }} />
-          <button
-            type="button"
-            onClick={() => setTab("active")}
-            className={`cursor-pointer rounded-md px-3 py-2 text-sm font-medium transition-all duration-300 ${
-              tab === "active"
-                ? "bg-blue-900 text-white shadow-sm"
-                : "bg-white border border-gray-200 text-gray-700 hover:bg-gray-50"
-            }`}
-          >
-            Active ({activeCount})
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("deleted")}
-            className={`cursor-pointer rounded-md px-3 py-2 text-sm font-medium transition-all duration-300 ${
-              tab === "deleted"
-                ? "bg-blue-900 text-white shadow-sm"
-                : "bg-white border border-gray-200 text-gray-700 hover:bg-gray-50"
-            }`}
-          >
-            Deleted ({deletedCount})
-          </button>
+        {/* Summary */}
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {stats.map((card) => (
+            <div key={card.label} className="surface-panel flex items-center gap-4 p-4">
+              <div
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
+                style={{ backgroundColor: `${card.color}14`, color: card.color }}
+              >
+                <card.icon size={20} />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[11px] font-medium text-gray-500">{card.label}</div>
+                <div className="truncate text-xl font-bold tabular-nums tracking-tight text-gray-900">
+                  {isLoading ? "–" : card.value}
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-gray-200 bg-white px-4 py-3 shadow-sm">
-          <div className="flex items-center gap-2">
-            <label className="text-xs font-medium uppercase tracking-wide text-gray-500">
-              Status
-            </label>
-            <select
-              value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
-              className="field-control rounded-md border border-gray-200 px-2 py-1.5 text-sm text-gray-700"
-            >
-              <option value="all">All</option>
-              {MEMBERSHIP_STATUS_OPTIONS.map((status) => (
-                <option key={status} value={status}>
-                  {status}
-                </option>
+        {/* Table card */}
+        <div className="surface-panel overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-5 py-3.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {([
+                { key: "active", label: "Active", count: activeCount },
+                { key: "deleted", label: "Deleted", count: deletedCount },
+              ] as const).map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setTab(item.key)}
+                  style={{ fontSize: 12, lineHeight: "16px" }}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 font-medium transition ${
+                    tab === item.key ? "bg-gray-900 text-white shadow-sm" : "bg-gray-100 text-gray-600 hover:bg-gray-200/70"
+                  }`}
+                >
+                  {item.label}
+                  <span className={tab === item.key ? "text-white/60" : "text-gray-400"}>{item.count}</span>
+                </button>
               ))}
-            </select>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={statusFilter}
+                onChange={(event) => setStatusFilter(event.target.value)}
+                className={selectClass}
+                style={{ minHeight: 36, fontSize: 12 }}
+                aria-label="Filter by status"
+              >
+                <option value="all">All statuses</option>
+                {MEMBERSHIP_STATUS_OPTIONS.map((status) => (
+                  <option key={status} value={status}>{status}</option>
+                ))}
+              </select>
+              <select
+                value={planFilter}
+                onChange={(event) => setPlanFilter(event.target.value)}
+                className={selectClass}
+                style={{ minHeight: 36, fontSize: 12 }}
+                aria-label="Filter by plan"
+              >
+                <option value="all">All plans</option>
+                {planOptions.map((plan) => (
+                  <option key={plan} value={plan}>{plan}</option>
+                ))}
+              </select>
+              <select
+                value={paymentFilter}
+                onChange={(event) => setPaymentFilter(event.target.value)}
+                className={selectClass}
+                style={{ minHeight: 36, fontSize: 12 }}
+                aria-label="Filter by payment"
+              >
+                <option value="all">All payments</option>
+                {PAYMENT_STATUS_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>{option.label}</option>
+                ))}
+              </select>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="cursor-pointer rounded-lg px-2 py-1.5 font-medium text-[#315bea] hover:bg-blue-50"
+                  style={{ fontSize: 12 }}
+                >
+                  Clear
+                </button>
+              )}
+            </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <label className="text-xs font-medium uppercase tracking-wide text-gray-500">
-              Plan
-            </label>
-            <select
-              value={planFilter}
-              onChange={(event) => setPlanFilter(event.target.value)}
-              className="field-control rounded-md border border-gray-200 px-2 py-1.5 text-sm text-gray-700"
-            >
-              <option value="all">All</option>
-              {planOptions.map((plan) => (
-                <option key={plan} value={plan}>
-                  {plan}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <label className="text-xs font-medium uppercase tracking-wide text-gray-500">
-              Payment
-            </label>
-            <select
-              value={paymentFilter}
-              onChange={(event) => setPaymentFilter(event.target.value)}
-              className="field-control rounded-md border border-gray-200 px-2 py-1.5 text-sm text-gray-700"
-            >
-              <option value="all">All</option>
-              {PAYMENT_STATUS_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="cursor-pointer text-sm font-medium text-blue-700 hover:underline"
-            >
-              Clear filters
-            </button>
-          )}
-        </div>
-
-        <div className="surface-panel bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden transition-all duration-300 hover:shadow-md hover:border-gray-300">
-          <div className="px-4 py-3">
-            <div className="overflow-x-auto">
-              <table className="data-table w-full table-auto text-sm">
-                <thead>
-                  <tr className="text-left text-xs text-gray-600 border-b border-gray-100">
-                    <th className="py-2 px-3">TRAINER</th>
-                    <th className="py-2 px-3">MEMBERSHIP NO</th>
-                    <th className="py-2 px-3">ASSIGNED MEMBERS</th>
-                    <th className="py-2 px-3">PAYMENT</th>
-                    <th className="py-2 px-3">STATUS</th>
-                    <th className="py-2 px-3">ACTIONS</th>
+          <div className="overflow-x-auto">
+            <table className="data-table w-full table-auto">
+              <thead>
+                <tr className="text-left">
+                  <th className="px-5">MEMBER</th>
+                  <th className="px-3">MEMBERSHIP NO</th>
+                  <th className="px-3">ASSIGNED MEMBERS</th>
+                  <th className="px-3">PAYMENT</th>
+                  <th className="px-3">STATUS</th>
+                  <th className="px-5 text-right">ACTIONS</th>
+                </tr>
+              </thead>
+              <tbody>
+                {isLoading ? (
+                  Array.from({ length: 6 }).map((_, row) => (
+                    <tr key={row}>
+                      {[44, 36, 20, 18, 18, 24].map((width, col) => (
+                        <td key={col} className={col === 0 || col === 5 ? "px-5" : "px-3"}>
+                          <div className="h-3.5 animate-pulse rounded bg-gray-100" style={{ width: `${width * 2}px` }} />
+                        </td>
+                      ))}
+                    </tr>
+                  ))
+                ) : error ? (
+                  <tr>
+                    <td colSpan={6} className="py-14 text-center text-sm text-red-600">{error}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {isLoading ? (
-                    <tr>
-                      <td colSpan={6} className="py-8 text-center text-sm text-gray-500">
-                        Loading trainers...
-                      </td>
-                    </tr>
-                  ) : error ? (
-                    <tr>
-                      <td colSpan={6} className="py-8 text-center text-sm text-red-600">
-                        {error}
-                      </td>
-                    </tr>
-                  ) : pageItems.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="py-8 text-center text-sm text-gray-500">
-                        No trainers found.
-                      </td>
-                    </tr>
-                  ) : (
-                    pageItems.map((trainer) => (
-                      <tr
-                        key={trainer.id}
-                        className="border-b border-gray-100 transition-colors duration-300 hover:bg-gray-50/80"
-                      >
-                        <td className="py-2 px-3 align-top">
-                          <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-full bg-blue-50 text-blue-900 flex items-center justify-center text-sm font-semibold">
-                              {trainer.firstName?.charAt(0)}
-                            </div>
-                            <div>
-                              <div className="text-sm font-medium text-gray-900">
-                                {trainer.name}
-                              </div>
-                              <div className="text-xs text-gray-500">{trainer.email}</div>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="py-2 px-3 align-top text-gray-700">
-                          {trainer.membershipNumber}
-                        </td>
-                        <td className="py-2 px-3 align-top"><button type="button" onClick={() => setRosterTrainer(trainer)}
-                          aria-label={`View members assigned to ${trainer.name}`} className="rounded-md bg-blue-50 px-2 py-1 text-sm font-semibold text-blue-900 hover:bg-blue-100">
-                          {assignedMembers.filter((member) => member.trainerId === trainer.id).length}
-                        </button></td>
-                        <td className="py-2 px-3 align-top">
-                          <span className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 text-xs">
-                            {paymentStatusLabel(trainer.paymentStatus)}
-                          </span>
-                        </td>
-                        <td className="py-2 px-3 align-top">
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-xs font-medium ${statusBadgeClasses(trainer)}`}
+                ) : pageItems.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-16 text-center">
+                      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 text-gray-400">
+                        <Users size={22} />
+                      </div>
+                      <div className="mt-3 text-sm font-medium text-gray-900">No trainers found</div>
+                      <div className="mt-1 text-xs text-gray-500">
+                        {normalizedSearchTerm || hasActiveFilters ? "Try a different search or filter." : "There are no trainers here yet."}
+                      </div>
+                    </td>
+                  </tr>
+                ) : (
+                  pageItems.map((member) => (
+                    <tr key={member.id}>
+                      <td className="px-5">
+                        <div className="flex items-center gap-3">
+                          <div
+                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white"
+                            style={{ backgroundColor: avatarColor(member.name) }}
                           >
-                            {trainer.isDeleted ? "Deleted" : trainer.membershipStatus}
-                          </span>
-                        </td>
-                        <td className="py-2 px-3 align-top">
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              title="View"
-                              onClick={() => setViewTrainer(trainer)}
-                              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-gray-200 text-gray-600 transition hover:bg-gray-50"
-                            >
-                              <Eye size={14} />
-                            </button>
-
-                            <button type="button" title="View assigned members" onClick={() => setRosterTrainer(trainer)}
-                              className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-blue-200 px-2 text-xs font-medium text-blue-900 hover:bg-blue-50">
-                              <Users size={14} />Members
-                            </button>
-
-                            {trainer.isDeleted && (
-                              <>
-                                <button
-                                  type="button"
-                                  title="Reactivate"
-                                  disabled={busyId === trainer.id}
-                                  onClick={() => setConfirmModal({ type: "reactivate", trainer })}
-                                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-emerald-200 text-emerald-700 transition hover:bg-emerald-50 disabled:opacity-50"
-                                >
-                                  <RotateCcw size={14} />
-                                </button>
-                                <button
-                                  type="button"
-                                  title="Delete permanently"
-                                  disabled={busyId === trainer.id}
-                                  onClick={() => setConfirmModal({ type: "delete", trainer })}
-                                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-red-200 text-red-700 transition hover:bg-red-50 disabled:opacity-50"
-                                >
-                                  <Trash2 size={14} />
-                                </button>
-                              </>
-                            )}
+                            {`${member.firstName?.charAt(0) ?? ""}${member.lastName?.charAt(0) ?? ""}`.toUpperCase() || "?"}
                           </div>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+                          <div className="min-w-0">
+                            <div className="truncate text-[13px] font-semibold text-gray-900">{member.name}</div>
+                            <div className="truncate text-[11px] text-gray-500">{member.email || "-"}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-3 text-[13px] tabular-nums text-gray-700">{member.membershipNumber}</td>
+                      <td className="px-3">
+                        <button
+                          type="button"
+                          onClick={() => setRosterTrainer(member)}
+                          aria-label={`View members assigned to ${member.name}`}
+                          className="inline-flex min-w-8 cursor-pointer items-center justify-center rounded-lg bg-blue-50 px-2.5 py-1 font-semibold text-[#1e3a9f] transition hover:bg-blue-100"
+                          style={{ fontSize: 12 }}
+                        >
+                          {rosterCount(member.id)}
+                        </button>
+                      </td>
+                      <td className="px-3">
+                        <span
+                          className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ring-inset ${paymentTone(member.paymentStatus)}`}
+                        >
+                          {paymentStatusLabel(member.paymentStatus)}
+                        </span>
+                      </td>
+                      <td className="px-3">
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${statusBadgeClasses(member)}`}
+                        >
+                          <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" />
+                          {member.isDeleted ? "Deleted" : member.membershipStatus || "-"}
+                        </span>
+                      </td>
+                      <td className="px-5">
+                        <div className="flex items-center justify-end gap-2">
+                          <button type="button" title="View" onClick={() => setViewTrainer(member)} className={iconButton}>
+                            <Eye size={14} />
+                          </button>
+
+                          <button
+                            type="button"
+                            title="View assigned members"
+                            onClick={() => setRosterTrainer(member)}
+                            className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-blue-200 bg-blue-50/50 px-2.5 font-medium text-[#1e3a9f] transition hover:bg-blue-50"
+                            style={{ fontSize: 12 }}
+                          >
+                            <Users size={13} />
+                            Members
+                          </button>
+
+                          {member.isDeleted && (
+                            <>
+                              <button
+                                type="button"
+                                title="Reactivate"
+                                disabled={busyId === member.id}
+                                onClick={() => setConfirmModal({ type: "reactivate", trainer: member })}
+                                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-emerald-200 text-emerald-700 transition hover:bg-emerald-50 disabled:opacity-50"
+                              >
+                                <RotateCcw size={14} />
+                              </button>
+                              <button
+                                type="button"
+                                title="Delete permanently"
+                                disabled={busyId === member.id}
+                                onClick={() => setConfirmModal({ type: "delete", trainer: member })}
+                                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-red-200 text-red-700 transition hover:bg-red-50 disabled:opacity-50"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
 
-          <div className="px-4 py-3 border-t border-gray-100 bg-white flex items-center justify-between">
-            <div className="text-sm text-gray-600">
-              Showing {total === 0 ? 0 : start + 1} to{" "}
-              {Math.min(start + pageSize, total)} of {total} entries
+          {/* Footer */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 bg-gray-50/50 px-5 py-3">
+            <div className="text-xs text-gray-500">
+              Showing <span className="font-semibold text-gray-800">{total === 0 ? 0 : start + 1}</span>–
+              <span className="font-semibold text-gray-800">{Math.min(start + pageSize, total)}</span> of{" "}
+              <span className="font-semibold text-gray-800">{total}</span>
             </div>
-            <div className="flex items-center gap-2">
-              <div className="flex items-center gap-3">
-                <label className="text-sm text-gray-600">Rows:</label>
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="flex items-center gap-2 text-xs text-gray-500">
+                Rows
                 <select
                   value={pageSize}
                   onChange={(event) => {
                     setPageSize(Number(event.target.value));
                     setPage(1);
                   }}
-                  className="field-control border rounded-md px-2 py-1 text-sm"
+                  className="field-control rounded-lg border border-gray-200 bg-white px-2 py-1"
+                  style={{ minHeight: 32 }}
                 >
                   <option value={5}>5</option>
                   <option value={10}>10</option>
                   <option value={25}>25</option>
                 </select>
-              </div>
-              <button
-                onClick={() => setPage(Math.max(1, page - 1))}
-                disabled={page === 1}
-                className="action-secondary px-3 py-1 rounded-md border bg-white text-sm disabled:opacity-50 transition-all duration-300 hover:shadow-sm hover:bg-gray-50"
-              >
-                Prev
-              </button>
+              </label>
               <div className="flex items-center gap-1">
-                {Array.from({ length: totalPages }).map((_, index) => (
-                  <button
-                    key={index}
-                    onClick={() => setPage(index + 1)}
-                    className={`px-2 py-1 text-sm rounded-md transition-all duration-300 hover:-translate-y-0.5 hover:shadow-sm ${page === index + 1 ? "bg-gray-900 text-white" : "bg-white border hover:bg-gray-50"}`}
-                  >
-                    {index + 1}
-                  </button>
-                ))}
+                <button
+                  type="button"
+                  onClick={() => setPage(Math.max(1, page - 1))}
+                  disabled={page === 1}
+                  aria-label="Previous page"
+                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ChevronLeft size={15} />
+                </button>
+                {pageWindow(page, totalPages).map((item, index) =>
+                  item === "gap" ? (
+                    <span key={`gap-${index}`} className="px-1 text-xs text-gray-400">…</span>
+                  ) : (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => setPage(item)}
+                      style={{ fontSize: 12 }}
+                      className={`h-8 min-w-8 cursor-pointer rounded-lg px-2 font-medium transition ${
+                        page === item
+                          ? "bg-gray-900 text-white shadow-sm"
+                          : "border border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
+                      }`}
+                    >
+                      {item}
+                    </button>
+                  ),
+                )}
+                <button
+                  type="button"
+                  onClick={() => setPage(Math.min(totalPages, page + 1))}
+                  disabled={page === totalPages}
+                  aria-label="Next page"
+                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ChevronRight size={15} />
+                </button>
               </div>
-              <button
-                onClick={() => setPage(Math.min(totalPages, page + 1))}
-                disabled={page === totalPages}
-                className="action-secondary px-3 py-1 rounded-md border bg-white text-sm disabled:opacity-50 transition-all duration-300 hover:shadow-sm hover:bg-gray-50"
-              >
-                Next
-              </button>
             </div>
           </div>
         </div>

@@ -32,10 +32,22 @@ export const getGamingBookings = async (fromDate: string, toDate: string) => {
     return response.data;
 };
 
+// Bookings created (booked and paid) on one local calendar day, regardless of the day they are played.
+export const getGamingBookingsCreatedOn = async (date: string, pageNumber = 1) => {
+    const query = `?createdOn=${encodeURIComponent(date)}&pageNumber=${pageNumber}&pageSize=1000`;
+    const response = await axios.get(`${API_URL}gaming-m/gaming-bookings${query}`, authHeaders());
+    return response.data;
+};
+
 // ---------- Categories ----------
 
 export const getGamingCategories = async () => {
     const response = await axios.get(`${API_URL}gaming-m/gaming-categories`, authHeaders());
+    return response.data;
+};
+
+export const createGamingCategory = async (payload: { name: string; code: string; price: number }) => {
+    const response = await axios.post(`${API_URL}gaming-m/gaming-categories`, payload, authHeaders());
     return response.data;
 };
 

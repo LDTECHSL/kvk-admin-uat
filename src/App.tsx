@@ -18,7 +18,9 @@ import CafePayments from "./pages/cafe/payments"
 import CafeMenu from "./pages/cafe/menu"
 import BadmintonDashboard from "./pages/badminton/dashboard"
 import BadmintonPayments from "./pages/badminton/payments"
+import AwaitingApprovals from "./pages/awaiting-approvals"
 import BadmintonCourts from "./pages/badminton/courts"
+import BadmintonReschedule from "./pages/badminton/reschedule"
 import GamingDashboard from "./pages/gaming/dashboard"
 import GamingPayments from "./pages/gaming/payments"
 import GamingGames from "./pages/gaming/games"
@@ -32,6 +34,7 @@ import SalonSeats from "./pages/salon/seats"
 import Staff from "./pages/staff"
 import Holidays from "./pages/holidays"
 import MembershipCoupons from "./pages/memberships/Coupons"
+import AdminSms from "./pages/sms"
 
 function App() {
   return (
@@ -45,7 +48,9 @@ function App() {
       <Route element={<AdminLayout><Holidays /></AdminLayout>} path="/main/holidays" />
       <Route element={<AdminLayout><Memberships /></AdminLayout>} path="/main/memberships" />
       <Route element={<AdminLayout><MembershipCoupons /></AdminLayout>} path="/main/memberships/coupons" />
+      <Route element={<AdminLayout><AdminSms /></AdminLayout>} path="/main/sms" />
 
+      <Route element={<AdminLayout><AwaitingApprovals /></AdminLayout>} path="/main/awaiting-approvals" />
       <Route path="/main" element={<Navigate to="/main/dashboard" />} />
 
 
@@ -72,7 +77,9 @@ function App() {
 
       <Route element={<AdminLayout><BadmintonDashboard /></AdminLayout>} path="/badminton/dashboard" />
       <Route element={<AdminLayout><BadmintonPayments /></AdminLayout>} path="/badminton/payments" />
+      <Route path="/badminton/pending-bookings" element={<Navigate to="/main/awaiting-approvals" replace />} />
       <Route element={<AdminLayout><BadmintonCourts /></AdminLayout>} path="/badminton/courts" />
+      <Route element={<AdminLayout><BadmintonReschedule /></AdminLayout>} path="/badminton/reschedule" />
 
       <Route path="/badminton" element={<Navigate to="/badminton/dashboard" />} />
 

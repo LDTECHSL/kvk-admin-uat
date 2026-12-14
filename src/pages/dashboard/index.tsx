@@ -66,7 +66,7 @@ const MODULE_META: Record<ModuleKey, { label: string; color: string; icon: React
   salon: { label: "Salon", color: "#ec4899", icon: Scissors },
 };
 
-const MODULE_ORDER: ModuleKey[] = ["gym", "carWash", "cafe", "badminton", "gaming", "salon"];
+const MODULE_ORDER: ModuleKey[] = ["gym", "carWash", "cafe", "badminton", "gaming"];
 
 const emptyModuleData: ModuleData = { todaysRevenue: 0, monthlyRevenue: [] };
 
@@ -523,7 +523,7 @@ export default function Dashboard() {
               </div>
 
               <div className="grid grid-cols-2 gap-3 p-6 sm:grid-cols-3">
-                {MODULE_ORDER.map((key) => {
+                {MODULE_ORDER.filter((key) => key !== "salon").map((key) => {
                   const meta = MODULE_META[key];
                   const Icon = meta.icon;
                   const hasLink = Boolean((CASHIER_LINKS as any)?.[key]);

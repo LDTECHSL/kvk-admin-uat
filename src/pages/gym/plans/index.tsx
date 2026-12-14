@@ -14,7 +14,9 @@ import {
   CheckCircle2,
   XCircle,
   Clock,
-  Tag,
+  Check,
+  Layers,
+  Wallet,
 } from "lucide-react";
 import {
   getMembershipPlans,
@@ -226,154 +228,204 @@ export default function MembershipPlans() {
     }
   };
 
+  const activeCount = plans.filter((plan) => plan.isActive === 1).length;
+  const inactiveCount = plans.length - activeCount;
+  const lowestPrice = plans.length ? Math.min(...plans.map((plan) => plan.price)) : 0;
+  const stats = [
+    { label: "Total plans", value: String(plans.length), icon: Layers, color: "#315bea" },
+    { label: "Active plans", value: String(activeCount), icon: CheckCircle2, color: "#2748c4" },
+    { label: "Inactive plans", value: String(inactiveCount), icon: XCircle, color: "#1e3a9f" },
+    { label: "Starting from", value: formatLkr(lowestPrice), icon: Wallet, color: "#17243b" },
+  ];
+  const statusPills = [
+    { value: "all", label: "All", count: plans.length },
+    { value: "1", label: "Active", count: activeCount },
+    { value: "2", label: "Inactive", count: inactiveCount },
+  ];
+  const durationLabel = (days: number) => (days === 1 ? "1 day" : `${days} days`);
+
   return (
     <div className="page-container">
-      <div className="space-y-4">
-        <div className="flex items-start justify-between gap-4 flex-wrap">
+      <div className="space-y-6">
+        {/* Header */}
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="page-heading">
-              Membership Plans
-            </h1>
-            <p className="text-sm text-gray-500 mt-1">
-              Create and manage the gym's membership plans
-            </p>
+            <p className="eyebrow">Gym</p>
+            <h1 className="page-heading">Membership Plans</h1>
+            <p className="mt-1.5 text-sm text-gray-500">Create and manage the gym's membership plans.</p>
           </div>
-
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="action-primary flex items-center gap-2 px-3 py-2.5 bg-blue-700 text-white rounded cursor-pointer transition-all duration-300 text-sm hover:shadow-lg hover:bg-blue-800"
-          >
-            <Plus size={16} />
-            New Plan
-          </button>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-gray-200 bg-white px-4 py-3 shadow-sm">
-          <div className="flex min-w-[240px] flex-1 items-center gap-2 rounded-md border border-gray-200 px-3 py-2 text-sm shadow-sm transition-all duration-300 hover:shadow-md hover:border-gray-300">
-            <Search size={16} className="text-gray-400" />
-            <input
-              value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
-              className="field-control w-full outline-none text-sm"
-              placeholder="Search by title, description, or features..."
-            />
-          </div>
-
-          <div className="flex items-center gap-2">
-            <label className="text-xs font-medium uppercase tracking-wide text-gray-500">
-              Status
-            </label>
-            <select
-              value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
-              className="field-control rounded-md border border-gray-200 px-2 py-1.5 text-sm text-gray-700"
-            >
-              <option value="all">All</option>
-              <option value="1">Active</option>
-              <option value="2">Inactive</option>
-            </select>
+          <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto sm:flex-nowrap">
+            <div className="relative w-full sm:w-[340px]">
+              <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+              <input
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+                className="field-control w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-10 pr-9 shadow-sm outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-50"
+                style={{ minHeight: 44 }}
+                placeholder="Search title, description or features"
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm("")}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+            <button type="button" onClick={openCreateModal} className="action-primary shrink-0 cursor-pointer" style={{ minHeight: 44 }}>
+              <Plus size={14} />
+              New Plan
+            </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {isLoading ? (
-            <div className="col-span-full flex items-center justify-center py-16 text-sm text-gray-500">
-              <Loader2 size={20} className="mr-2 animate-spin text-blue-700" />
-              Loading membership plans...
-            </div>
-          ) : error ? (
-            <div className="col-span-full rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-              {error}
-            </div>
-          ) : filteredPlans.length === 0 ? (
-            <div className="col-span-full rounded-lg border border-dashed border-gray-300 bg-white px-4 py-12 text-center text-sm text-gray-500">
-              No membership plans found.
-            </div>
-          ) : (
-            filteredPlans.map((plan) => (
+        {/* Summary */}
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {stats.map((card) => (
+            <div key={card.label} className="surface-panel flex items-center gap-4 p-4">
               <div
-                key={plan.id}
-                className="surface-panel group relative flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-all duration-300 hover:shadow-lg hover:border-gray-300"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
+                style={{ backgroundColor: `${card.color}14`, color: card.color }}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <h3 className="truncate text-base font-semibold text-gray-900">
-                      {plan.title}
-                    </h3>
-                    <p className="mt-1 text-2xl font-bold text-blue-900">
-                      {formatLkr(plan.price)}
-                    </p>
-                  </div>
-
-                  <span
-                    className={`flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
-                      plan.isActive === 1
-                        ? "bg-emerald-50 text-emerald-700"
-                        : "bg-gray-100 text-gray-600"
-                    }`}
-                  >
-                    {plan.isActive === 1 ? (
-                      <CheckCircle2 size={12} />
-                    ) : (
-                      <XCircle size={12} />
-                    )}
-                    {plan.isActive === 1 ? "Active" : "Inactive"}
-                  </span>
-                </div>
-
-                <div className="mt-3 flex items-center gap-1.5 text-sm text-gray-500">
-                  <Clock size={14} />
-                  {plan.durationInDays} days
-                </div>
-
-                {plan.description && (
-                  <p className="mt-3 text-sm text-gray-600 line-clamp-2">{plan.description}</p>
-                )}
-
-                {plan.features && (
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {plan.features
-                      .split(",")
-                      .map((feature) => feature.trim())
-                      .filter(Boolean)
-                      .map((feature, index) => (
-                        <span
-                          key={index}
-                          className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700"
-                        >
-                          <Tag size={10} />
-                          {feature}
-                        </span>
-                      ))}
-                  </div>
-                )}
-
-                <div className="mt-4 flex items-center justify-end gap-2 border-t border-gray-100 pt-3">
-                  <button
-                    type="button"
-                    title={isDayPass(plan.title) ? "Day Pass cannot be edited or deactivated" : "Edit"}
-                    disabled={isDayPass(plan.title)}
-                    onClick={() => openEditModal(plan)}
-                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-gray-200 text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    <Pencil size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    title={isDayPass(plan.title) ? "Day Pass cannot be deleted" : "Delete"}
-                    disabled={isDayPass(plan.title)}
-                    onClick={() => {
-                      setDeleteError("");
-                      setDeleteTarget(plan);
-                    }}
-                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-red-200 text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    <Trash2 size={14} />
-                  </button>
+                <card.icon size={20} />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[11px] font-medium text-gray-500">{card.label}</div>
+                <div className="truncate text-xl font-bold tabular-nums tracking-tight text-gray-900">
+                  {isLoading ? "–" : card.value}
                 </div>
               </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Filters */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {statusPills.map((pill) => (
+            <button
+              key={pill.value}
+              type="button"
+              onClick={() => setStatusFilter(pill.value)}
+              style={{ fontSize: 12, lineHeight: "16px" }}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 font-medium transition ${
+                statusFilter === pill.value ? "bg-gray-900 text-white shadow-sm" : "bg-gray-100 text-gray-600 hover:bg-gray-200/70"
+              }`}
+            >
+              {pill.label}
+              <span className={statusFilter === pill.value ? "text-white/60" : "text-gray-400"}>{pill.count}</span>
+            </button>
+          ))}
+        </div>
+
+        {/* Plans */}
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {isLoading ? (
+            Array.from({ length: 3 }).map((_, index) => (
+              <div key={index} className="surface-panel space-y-4 p-5">
+                <div className="h-4 w-28 animate-pulse rounded bg-gray-100" />
+                <div className="h-8 w-40 animate-pulse rounded bg-gray-100" />
+                <div className="h-3 w-full animate-pulse rounded bg-gray-100" />
+                <div className="h-3 w-2/3 animate-pulse rounded bg-gray-100" />
+              </div>
             ))
+          ) : error ? (
+            <div className="col-span-full rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
+          ) : filteredPlans.length === 0 ? (
+            <div className="surface-panel col-span-full py-16 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 text-gray-400">
+                <Layers size={22} />
+              </div>
+              <div className="mt-3 text-sm font-medium text-gray-900">No membership plans found</div>
+              <div className="mt-1 text-xs text-gray-500">Try a different search or filter.</div>
+            </div>
+          ) : (
+            filteredPlans.map((plan) => {
+              const features = plan.features.split(",").map((feature) => feature.trim()).filter(Boolean);
+              const active = plan.isActive === 1;
+              const locked = isDayPass(plan.title);
+              return (
+                <div
+                  key={plan.id}
+                  className="surface-panel group relative flex flex-col overflow-hidden transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg"
+                >
+                  <div
+                    className="px-5 pb-4 pt-5 text-white"
+                    style={{ background: "linear-gradient(135deg, #1b2b4a 0%, #0f1b33 100%)" }}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="truncate font-semibold" style={{ fontSize: 14 }}>{plan.title}</h3>
+                      <span
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 font-semibold ${
+                          active ? "bg-emerald-400/15 text-emerald-300" : "bg-white/10 text-blue-100/70"
+                        }`}
+                        style={{ fontSize: 10.5 }}
+                      >
+                        {active ? <CheckCircle2 size={11} /> : <XCircle size={11} />}
+                        {active ? "Active" : "Inactive"}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex items-baseline gap-2">
+                      <span className="font-bold tabular-nums tracking-tight" style={{ fontSize: 22 }}>{formatLkr(plan.price)}</span>
+                    </div>
+                    <div className="mt-1.5 inline-flex items-center gap-1.5 text-blue-100/70" style={{ fontSize: 11.5 }}>
+                      <Clock size={12} />
+                      {durationLabel(plan.durationInDays)}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-1 flex-col p-5">
+                    {plan.description ? (
+                      <p className="line-clamp-2 text-gray-600" style={{ fontSize: 12.5, lineHeight: "18px" }}>{plan.description}</p>
+                    ) : (
+                      <p className="text-gray-400" style={{ fontSize: 12.5 }}>No description</p>
+                    )}
+
+                    {features.length > 0 && (
+                      <ul className="mt-4 space-y-2">
+                        {features.map((feature, index) => (
+                          <li key={index} className="flex items-start gap-2 text-gray-700" style={{ fontSize: 12 }}>
+                            <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[#315bea]">
+                              <Check size={10} strokeWidth={3} />
+                            </span>
+                            {feature}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+
+                    <div className="mt-auto flex items-center justify-end gap-2 border-t border-gray-100 pt-4" style={{ marginTop: features.length ? 20 : 16 }}>
+                      <button
+                        type="button"
+                        title={locked ? "Day Pass cannot be edited or deactivated" : "Edit"}
+                        disabled={locked}
+                        onClick={() => openEditModal(plan)}
+                        className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                        style={{ fontSize: 12 }}
+                      >
+                        <Pencil size={13} />
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        title={locked ? "Day Pass cannot be deleted" : "Delete"}
+                        disabled={locked}
+                        onClick={() => {
+                          setDeleteError("");
+                          setDeleteTarget(plan);
+                        }}
+                        aria-label="Delete plan"
+                        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-red-200 text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
           )}
         </div>
       </div>
@@ -387,12 +439,15 @@ export default function MembershipPlans() {
             }}
           >
             <div className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-              <div className="flex items-start justify-between border-b border-gray-200 px-6 py-4">
+              <div
+                className="flex items-center justify-between px-6 py-4 text-white"
+                style={{ background: "linear-gradient(135deg, #1b2b4a 0%, #0f1b33 100%)" }}
+              >
                 <div>
-                  <h2 className="text-lg font-semibold text-gray-900">
-                    {formModal.mode === "create" ? "New Membership Plan" : "Edit Membership Plan"}
+                  <h2 className="font-semibold leading-tight" style={{ fontSize: 14 }}>
+                    {formModal.mode === "create" ? "New membership plan" : "Edit membership plan"}
                   </h2>
-                  <p className="text-sm text-gray-500">
+                  <p className="text-blue-100/60" style={{ fontSize: 11 }}>
                     {formModal.mode === "create"
                       ? "Define a new plan members can subscribe to."
                       : "Update this plan's details."}
@@ -402,7 +457,7 @@ export default function MembershipPlans() {
                   type="button"
                   onClick={closeFormModal}
                   disabled={isSaving}
-                  className="cursor-pointer rounded-lg p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-gray-700 disabled:opacity-50"
+                  className="cursor-pointer rounded-lg p-1.5 text-blue-100/70 transition hover:bg-white/10 hover:text-white disabled:opacity-50"
                 >
                   <X size={18} />
                 </button>
@@ -532,7 +587,7 @@ export default function MembershipPlans() {
                   type="button"
                   disabled={isSaving}
                   onClick={closeFormModal}
-                  className="cursor-pointer rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
+                  className="action-secondary cursor-pointer disabled:opacity-50"
                 >
                   Cancel
                 </button>
@@ -540,7 +595,7 @@ export default function MembershipPlans() {
                   type="button"
                   disabled={isSaving}
                   onClick={handleSave}
-                  className="action-primary inline-flex cursor-pointer items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-800 disabled:opacity-60"
+                  className="action-primary cursor-pointer disabled:opacity-60"
                 >
                   {isSaving && <Loader2 size={14} className="animate-spin" />}
                   {formModal.mode === "create" ? "Create Plan" : "Save Changes"}

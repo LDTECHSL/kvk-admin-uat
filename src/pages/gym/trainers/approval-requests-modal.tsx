@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, Eye, Loader2, X } from "lucide-react";
+import { ArrowLeft, Check, ClipboardCheck, Eye, Loader2, X } from "lucide-react";
 import {
   decideTrainerRequest,
   getTrainerApprovalRequests,
@@ -62,6 +62,11 @@ export default function ApprovalRequestsModal({
       setDecision(null);
     }
   };
+  const nameOf = (request: TrainerApprovalRequest) =>
+    `${request.firstName} ${request.lastName}`.trim() || request.userName;
+  const initials = (name: string) =>
+    name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "?";
+  const colors = ["#315bea", "#2748c4", "#1e3a9f", "#17243b", "#0f1b33", "#3d4f73"];
   return createPortal(
     <div
       className="fixed inset-0 z-60 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
@@ -73,48 +78,50 @@ export default function ApprovalRequestsModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
       >
-        <div className="flex items-start justify-between border-b border-slate-200 p-5">
-          <div>
-            <h2 id={titleId} className="text-lg font-semibold">
-              Trainer Approval Requests
-            </h2>
-            <p className="text-sm text-slate-500">
-              Review profile changes submitted from the gym profile.
-            </p>
+        <div
+          className="flex shrink-0 items-center justify-between gap-3 px-5 py-4 text-white"
+          style={{ background: "linear-gradient(135deg, #1b2b4a 0%, #0f1b33 100%)" }}
+        >
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10">
+              <ClipboardCheck size={18} />
+            </span>
+            <div>
+              <h2 id={titleId} className="font-semibold leading-tight" style={{ fontSize: 14 }}>
+                Trainer approval requests
+              </h2>
+              <p className="text-blue-100/60" style={{ fontSize: 11 }}>
+                {selected ? "Review the submitted profile changes" : `Profile changes submitted from the gym profile${loading ? "" : ` · ${requests.length} pending`}`}
+              </p>
+            </div>
           </div>
           <button
             type="button"
             aria-label="Close approval requests"
             disabled={busy}
             onClick={onClose}
-            className="rounded-lg p-2 hover:bg-slate-100"
+            className="cursor-pointer rounded-lg p-1.5 text-blue-100/70 transition hover:bg-white/10 hover:text-white"
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
-        <div className="min-h-0 overflow-auto p-5">
+
+        <div className="min-h-0 flex-1 overflow-auto p-5">
           {error && (
-            <div
-              role="alert"
-              className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700"
-            >
+            <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-red-700" style={{ fontSize: 12 }}>
               {error}
               {!selected && (
-                <button
-                  type="button"
-                  onClick={() => void load()}
-                  className="ml-3 underline"
-                >
+                <button type="button" onClick={() => void load()} className="ml-3 cursor-pointer font-medium underline">
                   Retry
                 </button>
               )}
             </div>
           )}
           {loading ? (
-            <p className="flex items-center justify-center gap-2 py-8 text-sm">
-              <Loader2 size={18} className="animate-spin" />
+            <p className="flex items-center justify-center gap-2 py-10 text-slate-500" style={{ fontSize: 12 }}>
+              <Loader2 size={16} className="animate-spin" />
               Loading requests...
             </p>
           ) : selected ? (
@@ -126,18 +133,35 @@ export default function ApprovalRequestsModal({
                   setSelected(null);
                   setError("");
                 }}
-                className="mb-4 text-sm text-blue-900 underline"
+                className="mb-4 inline-flex cursor-pointer items-center gap-1.5 font-medium text-[#315bea] hover:underline"
+                style={{ fontSize: 12 }}
               >
+                <ArrowLeft size={13} />
                 Back to requests
               </button>
-              {selected.profilePicture && (
-                <img
-                  src={`data:image/jpeg;base64,${selected.profilePicture}`}
-                  alt="Requested trainer profile"
-                  className="mb-4 h-24 w-24 rounded-full object-cover"
-                />
-              )}
-              <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
+
+              <div className="mb-4 flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                {selected.profilePicture ? (
+                  <img
+                    src={`data:image/jpeg;base64,${selected.profilePicture}`}
+                    alt="Requested trainer profile"
+                    className="h-12 w-12 rounded-full object-cover"
+                  />
+                ) : (
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#315bea] font-bold text-white" style={{ fontSize: 14 }}>
+                    {initials(nameOf(selected))}
+                  </span>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold text-slate-900" style={{ fontSize: 14 }}>{nameOf(selected)}</p>
+                  <p className="truncate text-slate-500" style={{ fontSize: 11.5 }}>{selected.email}</p>
+                </div>
+                <span className="rounded-full bg-amber-50 px-2.5 py-1 font-semibold text-amber-700" style={{ fontSize: 10.5 }}>
+                  Pending approval
+                </span>
+              </div>
+
+              <dl className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 {[
                   ["First name", selected.firstName],
                   ["Last name", selected.lastName],
@@ -150,73 +174,82 @@ export default function ApprovalRequestsModal({
                   ["Freelance", selected.isFreelance ? "Yes" : "No"],
                   ["Submitted", new Date(selected.createdAt).toLocaleString()],
                 ].map(([label, value]) => (
-                  <div key={label}>
-                    <dt className="text-slate-500">{label}</dt>
-                    <dd className="mt-1 break-words font-medium">
+                  <div key={label} className="rounded-lg border border-slate-100 bg-white px-3 py-2 shadow-sm">
+                    <dt className="uppercase tracking-wider text-slate-400" style={{ fontSize: 9.5 }}>{label}</dt>
+                    <dd className="mt-0.5 break-words font-medium text-slate-900" style={{ fontSize: 12.5 }}>
                       {value ?? "-"}
                     </dd>
                   </div>
                 ))}
               </dl>
               {!selected.trainerId && (
-                <p className="mt-4 text-sm text-red-700">
+                <p className="mt-4 text-red-700" style={{ fontSize: 12 }}>
                   This request has no trainer ID and cannot be processed.
                 </p>
               )}
-              <div className="mt-6 flex flex-wrap justify-end gap-3">
-                <button type="button" disabled={busy || !selected.trainerId} onClick={() => void decide("reject")} className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50">
-                  {busy && decision === "reject" ? <Loader2 size={16} className="animate-spin" /> : <X size={16} />}
-                  {busy && decision === "reject" ? "Rejecting..." : "Reject profile changes"}
+              <div className="mt-5 flex flex-wrap justify-end gap-2.5 border-t border-slate-100 pt-4">
+                <button
+                  type="button"
+                  disabled={busy || !selected.trainerId}
+                  onClick={() => void decide("reject")}
+                  className="action-secondary cursor-pointer border-red-200 text-red-700 hover:bg-red-50 disabled:opacity-50"
+                >
+                  {busy && decision === "reject" ? <Loader2 size={14} className="animate-spin" /> : <X size={14} />}
+                  {busy && decision === "reject" ? "Rejecting..." : "Reject"}
                 </button>
                 <button
                   type="button"
                   disabled={busy || !selected.trainerId}
                   onClick={() => void decide("approve")}
-                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+                  className="action-primary cursor-pointer disabled:opacity-50"
                 >
-                  {busy && decision === "approve" ? (
-                    <Loader2 size={16} className="animate-spin" />
-                  ) : (
-                    <Check size={16} />
-                  )}
-                  {busy && decision === "approve" ? "Approving..." : "Approve profile changes"}
+                  {busy && decision === "approve" ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+                  {busy && decision === "approve" ? "Approving..." : "Approve changes"}
                 </button>
               </div>
             </div>
           ) : (
             !error &&
             (requests.length ? (
-              <div className="space-y-3">
-                {requests.map((request) => (
+              <div className="space-y-2.5">
+                {requests.map((request, index) => (
                   <div
                     key={request.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 p-4"
+                    className="flex items-center gap-3 rounded-xl border border-slate-200 p-3 transition hover:border-slate-300 hover:bg-slate-50/60"
                   >
-                    <div>
-                      <p className="font-medium">
-                        {`${request.firstName} ${request.lastName}`.trim() ||
-                          request.userName}
-                      </p>
-                      <p className="break-all text-sm text-slate-500">
-                        {request.email}
-                      </p>
-                      <p className="text-xs text-amber-700">Pending approval</p>
+                    <span
+                      className="flex shrink-0 items-center justify-center rounded-full font-semibold text-white"
+                      style={{ width: 36, height: 36, fontSize: 12, backgroundColor: colors[index % colors.length] }}
+                    >
+                      {initials(nameOf(request))}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-semibold text-slate-900" style={{ fontSize: 13 }}>{nameOf(request)}</p>
+                      <p className="truncate text-slate-500" style={{ fontSize: 11.5 }}>{request.email}</p>
                     </div>
+                    <span className="hidden rounded-full bg-amber-50 px-2.5 py-1 font-semibold text-amber-700 sm:inline" style={{ fontSize: 10.5 }}>
+                      Pending
+                    </span>
                     <button
                       type="button"
                       onClick={() => setSelected(request)}
-                      className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50"
+                      className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50/50 px-2.5 py-1.5 font-medium text-[#1e3a9f] transition hover:bg-blue-50"
+                      style={{ fontSize: 12 }}
                     >
-                      <Eye size={16} />
-                      View request
+                      <Eye size={13} />
+                      Review
                     </button>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="py-8 text-center text-sm text-slate-500">
-                No pending trainer approval requests.
-              </p>
+              <div className="py-12 text-center">
+                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+                  <ClipboardCheck size={20} />
+                </div>
+                <p className="mt-3 font-medium text-slate-900" style={{ fontSize: 13 }}>All caught up</p>
+                <p className="mt-1 text-slate-500" style={{ fontSize: 11.5 }}>No pending trainer approval requests.</p>
+              </div>
             ))
           )}
         </div>

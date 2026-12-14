@@ -14,6 +14,7 @@ import {
   Wrench,
   Trophy,
   Clock,
+  Wallet,
   Save,
   AlertTriangle,
 } from "lucide-react";
@@ -306,50 +307,106 @@ export default function BadmintonCourts() {
     }
   };
 
+  const activeCourts = courts.filter((court) => court.status === 1).length;
+  const lowestPrice = courts.length ? Math.min(...courts.map((court) => court.pricePerSlot)) : 0;
+  const stats = [
+    { label: "Total courts", value: String(courts.length), icon: Trophy, color: "#315bea" },
+    { label: "Active courts", value: String(activeCourts), icon: CheckCircle2, color: "#2748c4" },
+    { label: "Unavailable", value: String(courts.length - activeCourts), icon: XCircle, color: "#1e3a9f" },
+    { label: "Starting from", value: formatLkr(lowestPrice), icon: Wallet, color: "#17243b" },
+  ];
+
+  // Rough preview of how many slots a day the entered hours produce.
+  const slotsPerDay = (() => {
+    const [startH, startM] = slotForm.startTime.split(":").map(Number);
+    const [endH, endM] = slotForm.endTime.split(":").map(Number);
+    const duration = Number(slotForm.slotDurationMinutes);
+    const gap = Number(slotForm.slotGapMinutes);
+    const span = endH * 60 + endM - (startH * 60 + startM);
+    if ([startH, startM, endH, endM].some(Number.isNaN) || !(duration > 0) || !(gap >= 0) || span <= 0) return null;
+    return Math.floor((span + gap) / (duration + gap));
+  })();
+  const slotCourt = courts.find((court) => court.id === slotCourtId);
+  const inputBase =
+    "field-control w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 shadow-sm outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-50";
+  const fieldLabel = "mb-1.5 block font-semibold text-gray-700";
+
   return (
     <div className="page-container">
-      <div className="space-y-4">
-        <div className="flex items-start justify-between gap-4 flex-wrap">
+      <div className="space-y-6">
+        {/* Header */}
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
+            <p className="eyebrow">Badminton</p>
             <h1 className="page-heading">Courts</h1>
-            <p className="text-sm text-gray-500 mt-1">Manage the badminton courts</p>
+            <p className="mt-1.5 text-sm text-gray-500">Manage the badminton courts and their booking hours.</p>
           </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex min-w-[220px] items-center gap-2 bg-white border border-gray-200 rounded-md px-3 py-2 text-sm shadow-sm transition-all duration-300 hover:shadow-md hover:border-gray-300">
-              <Search size={16} className="text-gray-400" />
+          <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto sm:flex-nowrap">
+            <div className="relative w-full sm:w-[300px]">
+              <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
               <input
                 value={searchTerm}
                 onChange={(event) => setSearchTerm(event.target.value)}
-                className="field-control w-full outline-none text-sm"
-                placeholder="Search by name..."
+                className="field-control w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-10 pr-9 shadow-sm outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-50"
+                style={{ minHeight: 44 }}
+                placeholder="Search courts by name"
               />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm("")}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                >
+                  <X size={14} />
+                </button>
+              )}
             </div>
-
-            <button
-              type="button"
-              onClick={openCreateModal}
-              className="action-primary flex items-center gap-2 px-3 py-2.5 bg-blue-700 text-white rounded cursor-pointer transition-all duration-300 text-sm hover:shadow-lg hover:bg-blue-800"
-            >
-              <Plus size={16} />
+            <button type="button" onClick={openCreateModal} className="action-primary shrink-0 cursor-pointer" style={{ minHeight: 44 }}>
+              <Plus size={14} />
               New Court
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {/* Summary */}
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {stats.map((card) => (
+            <div key={card.label} className="surface-panel flex items-center gap-4 p-4">
+              <div
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
+                style={{ backgroundColor: `${card.color}14`, color: card.color }}
+              >
+                <card.icon size={20} />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[11px] font-medium text-gray-500">{card.label}</div>
+                <div className="truncate text-xl font-bold tabular-nums tracking-tight text-gray-900">
+                  {isLoading ? "–" : card.value}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Courts */}
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {isLoading ? (
-            <div className="col-span-full flex items-center justify-center py-16 text-sm text-gray-500">
-              <Loader2 size={20} className="mr-2 animate-spin text-blue-700" />
-              Loading courts...
-            </div>
+            Array.from({ length: 3 }).map((_, index) => (
+              <div key={index} className="surface-panel space-y-4 p-5">
+                <div className="h-4 w-28 animate-pulse rounded bg-gray-100" />
+                <div className="h-6 w-40 animate-pulse rounded bg-gray-100" />
+              </div>
+            ))
           ) : error ? (
-            <div className="col-span-full rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-              {error}
-            </div>
+            <div className="col-span-full rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
           ) : filteredCourts.length === 0 ? (
-            <div className="col-span-full rounded-lg border border-dashed border-gray-300 bg-white px-4 py-12 text-center text-sm text-gray-500">
-              No courts found.
+            <div className="surface-panel col-span-full py-16 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 text-gray-400">
+                <Trophy size={22} />
+              </div>
+              <div className="mt-3 text-sm font-medium text-gray-900">No courts found</div>
+              <div className="mt-1 text-xs text-gray-500">Try a different search or add a new court.</div>
             </div>
           ) : (
             filteredCourts.map((court) => {
@@ -359,36 +416,55 @@ export default function BadmintonCourts() {
               return (
                 <div
                   key={court.id}
-                  className="surface-panel group relative flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-all duration-300 hover:shadow-lg hover:border-gray-300"
+                  className="surface-panel group flex flex-col overflow-hidden transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
-                        <Trophy size={20} />
+                  <div className="flex items-center justify-between gap-3 px-5 py-4 text-white" style={{ background: "linear-gradient(135deg, #1b2b4a 0%, #0f1b33 100%)" }}>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10">
+                        <Trophy size={18} />
                       </div>
-                      <div>
-                        <h3 className="text-base font-semibold text-gray-900">{court.name}</h3>
-                        <p className="text-sm text-gray-500">{formatLkr(court.pricePerSlot)} / slot</p>
-                      </div>
+                      <h3 className="truncate font-semibold" style={{ fontSize: 14 }}>{court.name}</h3>
                     </div>
-
                     <span
-                      className={`flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${badge.classes}`}
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 font-semibold ${
+                        court.status === 1 ? "bg-emerald-400/15 text-emerald-300" : court.status === 3 ? "bg-amber-400/15 text-amber-300" : "bg-white/10 text-blue-100/70"
+                      }`}
+                      style={{ fontSize: 10.5 }}
                     >
-                      <BadgeIcon size={12} />
+                      <BadgeIcon size={11} />
                       {badge.label}
                     </span>
                   </div>
 
-                  <div className="mt-4 flex items-center justify-end border-t border-gray-100 pt-3">
-                    <button
-                      type="button"
-                      title="Edit"
-                      onClick={() => openEditModal(court)}
-                      className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-gray-200 text-gray-600 transition hover:bg-gray-50"
-                    >
-                      <Pencil size={14} />
-                    </button>
+                  <div className="flex items-center justify-between gap-3 px-5 py-4">
+                    <div>
+                      <div className="uppercase tracking-wider text-gray-400" style={{ fontSize: 9.5 }}>Price per slot</div>
+                      <div className="font-bold tabular-nums tracking-tight text-gray-900" style={{ fontSize: 17 }}>{formatLkr(court.pricePerSlot)}</div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        title="Configure slots"
+                        onClick={() => {
+                          void handleSelectSlotCourt(court.id);
+                          document.getElementById("slot-configuration")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                        }}
+                        className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50/50 px-2.5 font-medium text-[#1e3a9f] transition hover:bg-blue-50"
+                        style={{ fontSize: 12 }}
+                      >
+                        <Clock size={13} />
+                        Slots
+                      </button>
+                      <button
+                        type="button"
+                        title="Edit"
+                        aria-label={`Edit ${court.name}`}
+                        onClick={() => openEditModal(court)}
+                        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 transition hover:bg-gray-50"
+                      >
+                        <Pencil size={13} />
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
@@ -397,162 +473,138 @@ export default function BadmintonCourts() {
         </div>
 
         {/* Slot Configuration */}
-        <div className="surface-panel rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-all duration-300 hover:shadow-md">
-          <div className="flex items-center gap-2">
-            <Clock size={16} className="text-blue-700" />
-            <h2 className="text-base font-semibold text-gray-900">Slot Configuration</h2>
-          </div>
-          <p className="mt-1 text-sm text-gray-500">
-            Define each court's booking hours and slot length. Saving regenerates every
-            bookable slot for that court.
-          </p>
-
-          <div className="mt-4 max-w-xs">
-            <label className="mb-1 block text-sm font-medium text-gray-700">Court</label>
-            <select
-              value={slotCourtId}
-              onChange={(event) => handleSelectSlotCourt(event.target.value)}
-              className="field-control w-full rounded-md border border-gray-200 px-3 py-2 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-            >
-              <option value="">Select a court...</option>
-              {courts.map((court) => (
-                <option key={court.id} value={court.id}>
-                  {court.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {slotCourtId && (
-            <div className="mt-5 border-t border-gray-100 pt-5">
-              {isLoadingSlotConfig ? (
-                <div className="flex items-center justify-center py-8 text-sm text-gray-500">
-                  <Loader2 size={18} className="mr-2 animate-spin text-blue-700" />
-                  Loading configuration...
-                </div>
-              ) : (
-                <>
-                  {slotConfigError && (
-                    <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-                      {slotConfigError}
-                    </div>
-                  )}
-
-                  {slotConfigSuccess && (
-                    <div className="mb-4 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
-                      {slotConfigSuccess}
-                    </div>
-                  )}
-
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <div>
-                      <label className="mb-1 block text-sm font-medium text-gray-700">
-                        Start Time
-                      </label>
-                      <input
-                        type="time"
-                        value={slotForm.startTime}
-                        onChange={(event) =>
-                          setSlotForm((current) => ({ ...current, startTime: event.target.value }))
-                        }
-                        className="field-control w-full rounded-md border border-gray-200 px-3 py-2 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                      />
-                      {slotFormErrors.startTime && (
-                        <p className="mt-1 text-xs text-red-600">{slotFormErrors.startTime}</p>
-                      )}
-                    </div>
-
-                    <div>
-                      <label className="mb-1 block text-sm font-medium text-gray-700">
-                        End Time
-                      </label>
-                      <input
-                        type="time"
-                        value={slotForm.endTime}
-                        onChange={(event) =>
-                          setSlotForm((current) => ({ ...current, endTime: event.target.value }))
-                        }
-                        className="field-control w-full rounded-md border border-gray-200 px-3 py-2 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                      />
-                      {slotFormErrors.endTime && (
-                        <p className="mt-1 text-xs text-red-600">{slotFormErrors.endTime}</p>
-                      )}
-                    </div>
-
-                    <div>
-                      <label className="mb-1 block text-sm font-medium text-gray-700">
-                        Slot Duration (min)
-                      </label>
-                      <input
-                        type="number"
-                        min={1}
-                        step="1"
-                        value={slotForm.slotDurationMinutes}
-                        onChange={(event) =>
-                          setSlotForm((current) => ({
-                            ...current,
-                            slotDurationMinutes: event.target.value,
-                          }))
-                        }
-                        className="field-control w-full rounded-md border border-gray-200 px-3 py-2 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                      />
-                      {slotFormErrors.slotDurationMinutes && (
-                        <p className="mt-1 text-xs text-red-600">
-                          {slotFormErrors.slotDurationMinutes}
-                        </p>
-                      )}
-                    </div>
-
-                    <div>
-                      <label className="mb-1 block text-sm font-medium text-gray-700">
-                        Gap Between Slots (min)
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        step="1"
-                        value={slotForm.slotGapMinutes}
-                        onChange={(event) =>
-                          setSlotForm((current) => ({
-                            ...current,
-                            slotGapMinutes: event.target.value,
-                          }))
-                        }
-                        className="field-control w-full rounded-md border border-gray-200 px-3 py-2 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                      />
-                      {slotFormErrors.slotGapMinutes && (
-                        <p className="mt-1 text-xs text-red-600">
-                          {slotFormErrors.slotGapMinutes}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="mt-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                    <AlertTriangle size={14} className="mt-0.5 shrink-0" />
-                    Saving deletes and regenerates every bookable slot for this court from the
-                    hours above. Do this with care if the court already has upcoming bookings.
-                  </div>
-
-                  <div className="mt-4 flex justify-end">
-                    <button
-                      type="button"
-                      disabled={isSavingSlotConfig}
-                      onClick={handleSaveSlotConfig}
-                      className="action-primary inline-flex cursor-pointer items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-800 disabled:opacity-60"
-                    >
-                      {isSavingSlotConfig ? (
-                        <Loader2 size={14} className="animate-spin" />
-                      ) : (
-                        <Save size={14} />
-                      )}
-                      {slotConfigId ? "Save Changes" : "Create Configuration"}
-                    </button>
-                  </div>
-                </>
-              )}
+        <div id="slot-configuration" className="surface-panel overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-5 py-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-[#315bea]">
+                <Clock size={18} />
+              </div>
+              <div>
+                <h2 className="font-semibold text-gray-900" style={{ fontSize: 14 }}>Slot configuration</h2>
+                <p className="text-gray-500" style={{ fontSize: 11.5 }}>
+                  Define each court's booking hours and slot length. Saving regenerates every bookable slot for that court.
+                </p>
+              </div>
             </div>
-          )}
+          </div>
+
+          <div className="p-5">
+            <p className="mb-2 font-semibold uppercase tracking-wider text-gray-400" style={{ fontSize: 10 }}>Select a court</p>
+            <div className="flex flex-wrap gap-1.5">
+              {courts.length === 0 && <p className="text-gray-500" style={{ fontSize: 12 }}>No courts available yet.</p>}
+              {courts.map((court) => (
+                <button
+                  key={court.id}
+                  type="button"
+                  onClick={() => void handleSelectSlotCourt(slotCourtId === court.id ? "" : court.id)}
+                  style={{ fontSize: 12, lineHeight: "16px" }}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 font-medium transition ${
+                    slotCourtId === court.id ? "bg-gray-900 text-white shadow-sm" : "bg-gray-100 text-gray-600 hover:bg-gray-200/70"
+                  }`}
+                >
+                  {court.name}
+                </button>
+              ))}
+            </div>
+
+            {slotCourtId && (
+              <div className="mt-5 border-t border-gray-100 pt-5">
+                {isLoadingSlotConfig ? (
+                  <div className="flex items-center justify-center py-8 text-gray-500" style={{ fontSize: 12 }}>
+                    <Loader2 size={18} className="mr-2 animate-spin text-[#315bea]" />
+                    Loading configuration...
+                  </div>
+                ) : (
+                  <>
+                    {slotConfigError && (
+                      <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-red-700" style={{ fontSize: 12 }}>
+                        {slotConfigError}
+                      </div>
+                    )}
+                    {slotConfigSuccess && (
+                      <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-700" style={{ fontSize: 12 }}>
+                        {slotConfigSuccess}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                      <div>
+                        <label className={fieldLabel} style={{ fontSize: 12 }}>Start time</label>
+                        <input
+                          type="time"
+                          value={slotForm.startTime}
+                          onChange={(event) => setSlotForm((current) => ({ ...current, startTime: event.target.value }))}
+                          className={inputBase}
+                          style={{ fontSize: 13 }}
+                        />
+                        {slotFormErrors.startTime && <p className="mt-1 text-xs text-red-600">{slotFormErrors.startTime}</p>}
+                      </div>
+                      <div>
+                        <label className={fieldLabel} style={{ fontSize: 12 }}>End time</label>
+                        <input
+                          type="time"
+                          value={slotForm.endTime}
+                          onChange={(event) => setSlotForm((current) => ({ ...current, endTime: event.target.value }))}
+                          className={inputBase}
+                          style={{ fontSize: 13 }}
+                        />
+                        {slotFormErrors.endTime && <p className="mt-1 text-xs text-red-600">{slotFormErrors.endTime}</p>}
+                      </div>
+                      <div>
+                        <label className={fieldLabel} style={{ fontSize: 12 }}>Slot duration (min)</label>
+                        <input
+                          type="number"
+                          min={1}
+                          step="1"
+                          value={slotForm.slotDurationMinutes}
+                          onChange={(event) => setSlotForm((current) => ({ ...current, slotDurationMinutes: event.target.value }))}
+                          className={inputBase}
+                          style={{ fontSize: 13 }}
+                        />
+                        {slotFormErrors.slotDurationMinutes && <p className="mt-1 text-xs text-red-600">{slotFormErrors.slotDurationMinutes}</p>}
+                      </div>
+                      <div>
+                        <label className={fieldLabel} style={{ fontSize: 12 }}>Gap between slots (min)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          step="1"
+                          value={slotForm.slotGapMinutes}
+                          onChange={(event) => setSlotForm((current) => ({ ...current, slotGapMinutes: event.target.value }))}
+                          className={inputBase}
+                          style={{ fontSize: 13 }}
+                        />
+                        {slotFormErrors.slotGapMinutes && <p className="mt-1 text-xs text-red-600">{slotFormErrors.slotGapMinutes}</p>}
+                      </div>
+                    </div>
+
+                    {slotsPerDay !== null && (
+                      <p className="mt-3 text-gray-500" style={{ fontSize: 11.5 }}>
+                        About <span className="font-semibold text-gray-800">{slotsPerDay}</span> slot{slotsPerDay === 1 ? "" : "s"} a day for {slotCourt?.name ?? "this court"}.
+                      </p>
+                    )}
+
+                    <div className="mt-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-amber-800" style={{ fontSize: 11.5 }}>
+                      <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+                      Saving deletes and regenerates every bookable slot for this court from the hours above. Do this with care if the court already has upcoming bookings.
+                    </div>
+
+                    <div className="mt-4 flex justify-end">
+                      <button
+                        type="button"
+                        disabled={isSavingSlotConfig}
+                        onClick={handleSaveSlotConfig}
+                        className="action-primary cursor-pointer disabled:opacity-60"
+                      >
+                        {isSavingSlotConfig ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+                        {slotConfigId ? "Save changes" : "Create configuration"}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -565,12 +617,12 @@ export default function BadmintonCourts() {
             }}
           >
             <div className="flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-              <div className="flex items-start justify-between border-b border-gray-200 px-6 py-4">
+              <div className="flex items-center justify-between px-6 py-4 text-white" style={{ background: "linear-gradient(135deg, #1b2b4a 0%, #0f1b33 100%)" }}>
                 <div>
-                  <h2 className="text-lg font-semibold text-gray-900">
-                    {formModal.mode === "create" ? "New Court" : "Edit Court"}
+                  <h2 className="font-semibold leading-tight" style={{ fontSize: 14 }}>
+                    {formModal.mode === "create" ? "New court" : "Edit court"}
                   </h2>
-                  <p className="text-sm text-gray-500">
+                  <p className="text-blue-100/60" style={{ fontSize: 11 }}>
                     {formModal.mode === "create"
                       ? "Add a new badminton court."
                       : "Update this court's details."}
@@ -580,7 +632,7 @@ export default function BadmintonCourts() {
                   type="button"
                   onClick={closeFormModal}
                   disabled={isSaving}
-                  className="cursor-pointer rounded-lg p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-gray-700 disabled:opacity-50"
+                  className="cursor-pointer rounded-lg p-1.5 text-blue-100/70 transition hover:bg-white/10 hover:text-white disabled:opacity-50"
                 >
                   <X size={18} />
                 </button>
@@ -658,7 +710,7 @@ export default function BadmintonCourts() {
                   type="button"
                   disabled={isSaving}
                   onClick={closeFormModal}
-                  className="cursor-pointer rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
+                  className="action-secondary cursor-pointer disabled:opacity-50"
                 >
                   Cancel
                 </button>
@@ -666,7 +718,7 @@ export default function BadmintonCourts() {
                   type="button"
                   disabled={isSaving}
                   onClick={handleSave}
-                  className="action-primary inline-flex cursor-pointer items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-800 disabled:opacity-60"
+                  className="action-primary cursor-pointer disabled:opacity-60"
                 >
                   {isSaving && <Loader2 size={14} className="animate-spin" />}
                   {formModal.mode === "create" ? "Create Court" : "Save Changes"}

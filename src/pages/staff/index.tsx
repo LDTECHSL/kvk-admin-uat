@@ -12,7 +12,6 @@ import {
   RefreshCcw,
   Search,
   ShieldCheck,
-  Scissors,
   UserCog,
   Users,
   WashingMachine,
@@ -46,7 +45,6 @@ type StaffModule =
   | "GamingCenter"
   | "BadmintonCourt"
   | "Cafe"
-  | "Salon";
 
 type PageAlert = {
   visible: boolean;
@@ -99,12 +97,6 @@ const moduleOptions: {
     label: "Cafe",
     description: "Cafe orders and product management",
     icon: <Coffee size={18} />,
-  },
-  {
-    id: "Salon",
-    label: "Salon",
-    description: "Salon services, staff and bookings management",
-    icon: <Scissors size={18} />,
   },
 ];
 
