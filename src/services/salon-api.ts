@@ -17,8 +17,8 @@ const authHeaders = () => ({
     },
 });
 
-export const getSalonDashboard = async () => {
-    const response = await axios.get(`${API_URL}saloon/dashboard`, authHeaders());
+export const getSalonDashboard = async (from?: string, to?: string) => {
+    const response = await axios.get(`${API_URL}saloon/dashboard`, { ...authHeaders(), params: { from, to } });
     return response.data;
 };
 

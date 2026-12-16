@@ -1,6 +1,6 @@
 import { notify } from "@/lib/notifications";
 import { useFeedbackState } from "@/lib/use-feedback-state";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import {
@@ -16,6 +16,8 @@ import {
   Loader2,
   TrendingUp,
   Activity,
+  CalendarDays,
+  RefreshCw,
 } from "lucide-react";
 import {
   BarChart,
@@ -28,7 +30,6 @@ import {
   PieChart,
   Pie,
   Cell,
-  Legend,
 } from "recharts";
 import { getGymDashboard } from "@/services/gym-dashboard-api";
 import ApprovalRequestsButton from "../trainers/approval-requests-button";
@@ -71,33 +72,56 @@ function StatCard({
   icon: Icon,
   label,
   value,
-  gradient,
-  iconColor,
+  sub,
+  color,
 }: {
   icon: React.ComponentType<{ size?: number; className?: string }>;
   label: string;
   value: string | number;
-  gradient: string;
-  iconColor: string;
+  sub?: string;
+  color: string;
 }) {
   return (
-    <div className="metric-card group">
-      <div
-        className={`absolute -right-6 -top-6 h-24 w-24 rounded-full opacity-10 transition-transform duration-500 group-hover:scale-125 ${gradient}`}
-      />
-      <div className="relative flex items-start justify-between">
+    <div className="surface-panel flex items-center gap-4 p-4 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg">
+      <span
+        className="flex shrink-0 items-center justify-center rounded-xl"
+        style={{ width: 44, height: 44, backgroundColor: `${color}14`, color }}
+      >
+        <Icon size={20} />
+      </span>
+      <div className="min-w-0">
+        <p className="uppercase tracking-wider text-gray-400" style={{ fontSize: 10.5 }}>{label}</p>
+        <p className="truncate font-bold tabular-nums tracking-tight text-gray-900" style={{ fontSize: 22, lineHeight: "28px" }}>{value}</p>
+        {sub && <p className="text-gray-400" style={{ fontSize: 10.5 }}>{sub}</p>}
+      </div>
+    </div>
+  );
+}
+
+const AVATARS = ["#315bea", "#2748c4", "#1e3a9f", "#17243b", "#0f1b33", "#3d4f73"];
+const avatarColor = (name: string) => AVATARS[(name.charCodeAt(0) || 0) % AVATARS.length];
+const initials = (name: string) =>
+  name.split(" ").filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "?";
+
+function PanelHeader({ icon: Icon, title, sub, color = "#315bea", right }: {
+  icon: React.ComponentType<{ size?: number }>;
+  title: string;
+  sub?: string;
+  color?: string;
+  right?: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center gap-3">
+        <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ backgroundColor: `${color}1a`, color }}>
+          <Icon size={17} />
+        </span>
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-            {label}
-          </p>
-          <p className="mt-2 text-2xl font-bold text-gray-900">{value}</p>
-        </div>
-        <div
-          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${gradient} ${iconColor} shadow-sm`}
-        >
-          <Icon size={20} />
+          <h3 className="font-semibold leading-tight text-gray-900" style={{ fontSize: 14 }}>{title}</h3>
+          {sub && <p className="text-gray-500" style={{ fontSize: 11.5 }}>{sub}</p>}
         </div>
       </div>
+      {right}
     </div>
   );
 }
@@ -118,16 +142,18 @@ function PersonListCard({
   onSeeMore: () => void;
 }) {
   return (
-    <div className="rounded-xl border border-gray-200 bg-white shadow-sm transition-all duration-300 hover:shadow-md">
+    <div className="surface-panel overflow-hidden">
       <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900">
+        <h3 className="flex items-center gap-2 font-semibold text-gray-900" style={{ fontSize: 14 }}>
           <Icon size={16} className={iconColor} />
           {title}
+          <span className="rounded-full bg-gray-100 px-2 py-0.5 font-medium text-gray-600" style={{ fontSize: 11 }}>{people.length}</span>
         </h3>
         <button
           type="button"
           onClick={onSeeMore}
-          className="flex cursor-pointer items-center gap-1 text-xs font-medium text-blue-700 transition hover:underline"
+          className="flex cursor-pointer items-center gap-1 font-medium text-[#315bea] transition hover:underline"
+          style={{ fontSize: 12 }}
         >
           See more
           <ChevronRight size={14} />
@@ -136,25 +162,27 @@ function PersonListCard({
 
       <div className="divide-y divide-gray-100">
         {people.length === 0 ? (
-          <div className="px-5 py-8 text-center text-sm text-gray-500">
+          <div className="px-5 py-8 text-center text-gray-500" style={{ fontSize: 12.5 }}>
+            <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 text-gray-400"><Icon size={18} /></div>
             {emptyLabel}
           </div>
         ) : (
           people.map((person) => (
             <div
               key={person.id}
-              className="flex items-center justify-between px-5 py-3 transition-colors duration-200 hover:bg-gray-50/80"
+              className="flex items-center gap-3 px-5 py-3 transition-colors duration-200 hover:bg-gray-50/80"
             >
-              <div className="min-w-0">
-                <div className="truncate text-sm font-medium text-gray-900">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-semibold text-white" style={{ backgroundColor: avatarColor(person.name), fontSize: 12 }}>{initials(person.name)}</span>
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-medium text-gray-900" style={{ fontSize: 13 }}>
                   {person.name}
                 </div>
-                <div className="text-xs text-gray-500">
+                <div className="text-gray-500" style={{ fontSize: 11.5 }}>
                   {person.membershipNumber}
                   {person.membershipPlanTitle ? ` · ${person.membershipPlanTitle}` : ""}
                 </div>
               </div>
-              <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">
+              <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 font-medium text-red-700" style={{ fontSize: 11 }}>
                 Blocked
               </span>
             </div>
@@ -176,16 +204,44 @@ export default function GymDashboard() {
     { type: "reactivate" | "delete"; kind: "Member" | "Trainer"; person: PersonSummary } | null
   >(null);
 
+  const todayStr = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Colombo" }).format(new Date());
+  const shiftDay = (iso: string, days: number) => {
+    const d = new Date(`${iso}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  };
+  const [range, setRange] = useState<{ from: string; to: string }>(() => {
+    const t = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Colombo" }).format(new Date());
+    return { from: t, to: t };
+  });
+  const hasLoaded = useRef(false);
+  const [isRangeLoading, setIsRangeLoading] = useState(false);
+
   useEffect(() => {
     loadDashboard();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [range.from, range.to]);
+
+  const presets = (() => {
+    const t = todayStr();
+    return [
+      { label: "Today", from: t, to: t },
+      { label: "Yesterday", from: shiftDay(t, -1), to: shiftDay(t, -1) },
+      { label: "Last 7 days", from: shiftDay(t, -6), to: t },
+      { label: "This month", from: `${t.slice(0, 7)}-01`, to: t },
+      { label: "Last 30 days", from: shiftDay(t, -29), to: t },
+    ];
+  })();
+  const isToday = range.from === range.to && range.from === todayStr();
+  const rangeLabel = range.from === range.to ? range.from : `${range.from} → ${range.to}`;
 
   const loadDashboard = async () => {
-    setIsLoading(true);
+    if (hasLoaded.current) setIsRangeLoading(true);
+    else setIsLoading(true);
     setError("");
 
     try {
-      const response = await getGymDashboard();
+      const response = await getGymDashboard(range.from, range.to);
 
       const payload =
         response?.additionalData?.response ?? response?.response ?? response ?? null;
@@ -200,7 +256,7 @@ export default function GymDashboard() {
         totalMembers: payload.totalMembers ?? 0,
         totalTrainers: payload.totalTrainers ?? 0,
         totalMembershipPlans: payload.totalMembershipPlans ?? 0,
-        todaysRevenue: payload.todaysRevenue ?? 0,
+        todaysRevenue: payload.rangeRevenue ?? payload.todaysRevenue ?? 0,
         monthlyRevenue: Array.isArray(payload.monthlyRevenue) ? payload.monthlyRevenue : [],
         activeCount: payload.activeCount ?? 0,
         blockedCount: payload.blockedCount ?? 0,
@@ -217,6 +273,8 @@ export default function GymDashboard() {
       setError("Failed to load dashboard.");
       setData(null);
     } finally {
+      hasLoaded.current = true;
+      setIsRangeLoading(false);
       setIsLoading(false);
     }
   };
@@ -285,144 +343,150 @@ export default function GymDashboard() {
       <div className="space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-          <h1 className="page-heading">
-            Gym Dashboard
-          </h1>
-          <p className="text-sm text-gray-500 mt-1">
-            Overview of members, trainers, plans, and revenue
-          </p>
+            <p className="eyebrow">Gym</p>
+            <h1 className="page-heading">Gym Dashboard</h1>
+            <p className="mt-1 text-gray-500" style={{ fontSize: 13 }}>
+              Overview of members, trainers, plans, and revenue
+            </p>
           </div>
           <ApprovalRequestsButton onChanged={() => { void loadDashboard(); }} />
         </div>
 
         {actionError && (
-          <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-red-700" style={{ fontSize: 12.5 }}>
             {actionError}
           </div>
         )}
 
+        {/* Date range */}
+        <div className="surface-panel p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="mr-1 inline-flex items-center gap-1.5 text-gray-500" style={{ fontSize: 12 }}>
+              <CalendarDays size={14} /> Revenue range
+            </span>
+            {presets.map((preset) => {
+              const active = preset.from === range.from && preset.to === range.to;
+              return (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => setRange({ from: preset.from, to: preset.to })}
+                  className={`cursor-pointer rounded-full px-3 font-medium transition ${active ? "bg-gray-900 text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}
+                  style={{ minHeight: 30, fontSize: 11.5 }}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+            <span className="mx-1 hidden h-5 w-px bg-gray-200 sm:block" />
+            <input
+              type="date"
+              value={range.from}
+              max={range.to}
+              onChange={(e) => e.target.value && setRange((r) => ({ ...r, from: e.target.value }))}
+              className="rounded-lg border border-gray-200 bg-white px-2.5 text-gray-700"
+              style={{ minHeight: 32, fontSize: 12 }}
+              aria-label="From date"
+            />
+            <span className="text-gray-400" style={{ fontSize: 12 }}>to</span>
+            <input
+              type="date"
+              value={range.to}
+              min={range.from}
+              max={todayStr()}
+              onChange={(e) => e.target.value && setRange((r) => ({ ...r, to: e.target.value }))}
+              className="rounded-lg border border-gray-200 bg-white px-2.5 text-gray-700"
+              style={{ minHeight: 32, fontSize: 12 }}
+              aria-label="To date"
+            />
+            {isRangeLoading && (
+              <span className="inline-flex items-center gap-1.5 text-[#315bea]" style={{ fontSize: 11.5 }} role="status">
+                <RefreshCw size={13} className="animate-spin" /> Loading {rangeLabel}...
+              </span>
+            )}
+          </div>
+          <div className="relative mt-3 h-1 overflow-hidden rounded-full bg-gray-100" style={{ opacity: isRangeLoading ? 1 : 0, transition: "opacity .2s" }} aria-hidden>
+            <style>{"@keyframes gymProgress{0%{left:-40%}100%{left:100%}}"}</style>
+            <div className="absolute top-0 h-full w-2/5 rounded-full bg-gradient-to-r from-transparent via-[#315bea] to-transparent" style={{ animation: "gymProgress 1.1s ease-in-out infinite" }} />
+          </div>
+        </div>
+
         {/* Stat Cards */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard
-            icon={UserCog}
-            label="Trainers"
-            value={data.totalTrainers}
-            gradient="bg-blue-600"
-            iconColor="text-white"
-          />
-          <StatCard
-            icon={Users}
-            label="Members"
-            value={data.totalMembers}
-            gradient="bg-emerald-600"
-            iconColor="text-white"
-          />
-          <StatCard
-            icon={ClipboardList}
-            label="Membership Plans"
-            value={data.totalMembershipPlans}
-            gradient="bg-violet-600"
-            iconColor="text-white"
-          />
-          <StatCard
-            icon={Wallet}
-            label="Today's Revenue"
-            value={formatLkr(data.todaysRevenue)}
-            gradient="bg-amber-500"
-            iconColor="text-white"
-          />
+          <StatCard icon={UserCog} label="Trainers" value={data.totalTrainers} color="#2563eb" />
+          <StatCard icon={Users} label="Members" value={data.totalMembers} color="#10b981" />
+          <StatCard icon={ClipboardList} label="Membership Plans" value={data.totalMembershipPlans} color="#8b5cf6" />
+          <div className={isRangeLoading ? "animate-pulse opacity-50 transition-opacity" : "transition-opacity"}>
+            <StatCard
+              icon={Wallet}
+              label={isToday ? "Today's Revenue" : "Revenue"}
+              value={formatLkr(data.todaysRevenue)}
+              sub={isToday ? undefined : rangeLabel}
+              color="#f59e0b"
+            />
+          </div>
         </div>
 
         {/* Charts */}
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <div className="surface-panel rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-all duration-300 hover:shadow-md lg:col-span-2">
-            <div className="mb-2 flex items-center gap-2">
-              <TrendingUp size={16} className="text-blue-700" />
-              <h3 className="text-sm font-semibold text-gray-900">
-                Monthly Revenue Comparison
-              </h3>
+          <div className="surface-panel p-5 lg:col-span-2">
+            <PanelHeader icon={TrendingUp} title="Monthly Revenue Comparison" sub="Last 6 months" color="#2563eb" />
+            <div className="mt-3">
+              <ResponsiveContainer width="100%" height={300}>
+                <BarChart data={data.monthlyRevenue} margin={{ left: 8, right: 8 }}>
+                  <defs>
+                    <linearGradient id="revenueBarGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#315bea" stopOpacity={0.95} />
+                      <stop offset="100%" stopColor="#17243b" stopOpacity={0.9} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef0f4" />
+                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: "#8a94a6" }} axisLine={false} tickLine={false} />
+                  <YAxis
+                    tick={{ fontSize: 11, fill: "#8a94a6" }}
+                    axisLine={false}
+                    tickLine={false}
+                    tickFormatter={(value) => `${Math.round(Number(value) / 1000)}k`}
+                  />
+                  <Tooltip
+                    cursor={{ fill: "rgba(49,91,234,0.06)" }}
+                    formatter={(value) => [formatLkr(Number(value)), "Revenue"] as [string, string]}
+                    contentStyle={{ borderRadius: 12, border: "1px solid #e5e7eb", fontSize: 12, boxShadow: "0 8px 24px rgba(15,27,51,0.08)" }}
+                  />
+                  <Bar dataKey="revenue" fill="url(#revenueBarGradient)" radius={[8, 8, 0, 0]} animationDuration={1100} animationEasing="ease-out" maxBarSize={52} />
+                </BarChart>
+              </ResponsiveContainer>
             </div>
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={data.monthlyRevenue} margin={{ left: 8, right: 8 }}>
-                <defs>
-                  <linearGradient id="revenueBarGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#2563eb" stopOpacity={0.95} />
-                    <stop offset="100%" stopColor="#60a5fa" stopOpacity={0.6} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
-                <XAxis
-                  dataKey="month"
-                  tick={{ fontSize: 12, fill: "#6b7280" }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{ fontSize: 12, fill: "#6b7280" }}
-                  axisLine={false}
-                  tickLine={false}
-                  tickFormatter={(value) => `${Math.round(Number(value) / 1000)}k`}
-                />
-                <Tooltip
-                  cursor={{ fill: "rgba(37,99,235,0.06)" }}
-                  formatter={(value) => [formatLkr(Number(value)), "Revenue"] as [string, string]}
-                  contentStyle={{
-                    borderRadius: 10,
-                    border: "1px solid #e5e7eb",
-                    fontSize: 13,
-                  }}
-                />
-                <Bar
-                  dataKey="revenue"
-                  fill="url(#revenueBarGradient)"
-                  radius={[8, 8, 0, 0]}
-                  animationDuration={1100}
-                  animationEasing="ease-out"
-                  maxBarSize={56}
-                />
-              </BarChart>
-            </ResponsiveContainer>
           </div>
 
-          <div className="surface-panel rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-all duration-300 hover:shadow-md">
-            <div className="mb-2 flex items-center gap-2">
-              <Activity size={16} className="text-emerald-700" />
-              <h3 className="text-sm font-semibold text-gray-900">Active vs Blocked</h3>
+          <div className="surface-panel p-5">
+            <PanelHeader icon={Activity} title="Active vs Blocked" sub={`${pieTotal} people`} color="#10b981" />
+            <div className="relative mt-3">
+              <ResponsiveContainer width="100%" height={210}>
+                <PieChart>
+                  <Pie data={pieData} dataKey="value" nameKey="name" innerRadius={62} outerRadius={90} paddingAngle={pieTotal > 0 ? 4 : 0} animationDuration={1100} stroke="none">
+                    <Cell fill="#10b981" />
+                    <Cell fill="#ef4444" />
+                  </Pie>
+                  <Tooltip contentStyle={{ borderRadius: 12, border: "1px solid #e5e7eb", fontSize: 12 }} />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                <span className="font-bold tabular-nums text-gray-900" style={{ fontSize: 24 }}>{pieTotal}</span>
+                <span className="uppercase tracking-wider text-gray-400" style={{ fontSize: 9.5 }}>Total</span>
+              </div>
             </div>
-            <ResponsiveContainer width="100%" height={240}>
-              <PieChart>
-                <Pie
-                  data={pieData}
-                  dataKey="value"
-                  nameKey="name"
-                  innerRadius={58}
-                  outerRadius={88}
-                  paddingAngle={pieTotal > 0 ? 4 : 0}
-                  animationDuration={1100}
-                  animationEasing="ease-out"
-                  stroke="none"
-                >
-                  <Cell fill="#10b981" />
-                  <Cell fill="#ef4444" />
-                </Pie>
-                <Tooltip
-                  contentStyle={{
-                    borderRadius: 10,
-                    border: "1px solid #e5e7eb",
-                    fontSize: 13,
-                  }}
-                />
-                <Legend
-                  verticalAlign="bottom"
-                  height={32}
-                  iconType="circle"
-                  wrapperStyle={{ fontSize: 12, color: "#4b5563" }}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-            {pieTotal === 0 && (
-              <p className="mt-2 text-center text-xs text-gray-400">No data yet</p>
-            )}
+            <div className="mt-2 space-y-2">
+              {pieData.map((d, i) => (
+                <div key={d.name} className="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2" style={{ fontSize: 12.5 }}>
+                  <span className="inline-flex items-center gap-2 text-gray-700">
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: i === 0 ? "#10b981" : "#ef4444" }} />
+                    {d.name}
+                  </span>
+                  <span className="font-semibold tabular-nums text-gray-900">{d.value}</span>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -456,7 +520,7 @@ export default function GymDashboard() {
           ).map(({ label, kind, list }) => (
             <div
               key={kind}
-              className="rounded-xl border border-gray-200 bg-white shadow-sm transition-all duration-300 hover:shadow-md"
+              className="surface-panel overflow-hidden"
             >
               <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
                 <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900">

@@ -17,8 +17,8 @@ const authHeaders = () => ({
     },
 });
 
-export const getCarWashDashboard = async () => {
-    const response = await axios.get(`${API_URL}car-service/dashboard`, authHeaders());
+export const getCarWashDashboard = async (from?: string, to?: string) => {
+    const response = await axios.get(`${API_URL}car-service/dashboard`, { ...authHeaders(), params: { from, to } });
     return response.data;
 };
 

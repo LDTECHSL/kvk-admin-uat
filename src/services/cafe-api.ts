@@ -17,8 +17,8 @@ const authHeaders = () => ({
     },
 });
 
-export const getCafeDashboard = async () => {
-    const response = await axios.get(`${API_URL}cafe/dashboard`, authHeaders());
+export const getCafeDashboard = async (from?: string, to?: string) => {
+    const response = await axios.get(`${API_URL}cafe/dashboard`, { ...authHeaders(), params: { from, to } });
     return response.data;
 };
 

@@ -12,8 +12,9 @@ const getToken = () => {
     return admin ? admin.token : null;
 };
 
-export const getGymDashboard = async () => {
+export const getGymDashboard = async (from?: string, to?: string) => {
     const response = await axios.get(DASHBOARD_API_URL, {
+        params: { from, to },
         headers: {
             Authorization: `Bearer ${getToken()}`,
         },

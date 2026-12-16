@@ -17,8 +17,8 @@ const authHeaders = () => ({
     },
 });
 
-export const getBadmintonDashboard = async () => {
-    const response = await axios.get(`${API_URL}badminton/dashboard`, authHeaders());
+export const getBadmintonDashboard = async (from?: string, to?: string) => {
+    const response = await axios.get(`${API_URL}badminton/dashboard`, { ...authHeaders(), params: { from, to } });
     return response.data;
 };
 

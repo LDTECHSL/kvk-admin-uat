@@ -62,6 +62,9 @@ const initialForm: StaffForm = {
   email: "",
 };
 
+// Always sent with every module assignment; it is intentionally not listed in moduleOptions.
+const SALON_MODULE = "Salon";
+
 const moduleOptions: {
   id: StaffModule;
   label: string;
@@ -337,8 +340,9 @@ export default function Staff() {
     try {
       setIsSubmitting(true);
 
+      // Salon is not selectable in this screen, but every staff member must always keep it.
       const body = {
-        moduleNames: selectedModules,
+        moduleNames: Array.from(new Set([...selectedModules, SALON_MODULE])),
       };
 
       await assignModules(selectedStaff.id, body);

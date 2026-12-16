@@ -19,8 +19,8 @@ const authHeaders = () => ({
 
 // ---------- Dashboard ----------
 
-export const getGamingDashboard = async () => {
-    const response = await axios.get(`${API_URL}gaming-m/dashboard`, authHeaders());
+export const getGamingDashboard = async (from?: string, to?: string) => {
+    const response = await axios.get(`${API_URL}gaming-m/dashboard`, { ...authHeaders(), params: { from, to } });
     return response.data;
 };
 

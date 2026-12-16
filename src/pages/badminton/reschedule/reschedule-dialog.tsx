@@ -71,6 +71,17 @@ const SectionLabel = ({ n, title, inline }: { n: number; title: string; inline?:
   </div>
 );
 
+// Keys that carry the booking's usual pattern. One-off moved sessions (e.g. a single Saturday
+// moved to a Sunday) are ignored so they don't change the weekly pattern.
+const dominantKeys = <T extends string | number>(keys: T[]): T[] => {
+  const counts = new Map<T, number>();
+  for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1);
+  const max = Math.max(0, ...counts.values());
+  return Array.from(counts.entries())
+    .filter(([, count]) => count >= max / 2)
+    .map(([key]) => key);
+};
+
 export default function RescheduleDialog({ booking, onClose, onRescheduled }: Props) {
   // A single date opened from a special booking behaves like one booking: one new date, same slots.
   const isBulk = booking.sessionCount > 1 && !booking.singleDate;
@@ -119,7 +130,7 @@ export default function RescheduleDialog({ booking, onClose, onRescheduled }: Pr
   const [startDate, setStartDate] = useState(booking.date >= today ? booking.date : today);
   // Weekdays the booking currently uses (0 = Sunday). Special bookings can move to other days.
   const originalDays = useMemo(
-    () => Array.from(new Set(booking.sessions.map((s) => new Date(`${s.date}T00:00:00`).getDay()))).sort(),
+    () => dominantKeys(booking.sessions.map((s) => new Date(`${s.date}T00:00:00`).getDay())).sort(),
     [booking],
   );
   const [selectedDays, setSelectedDays] = useState<number[]>(originalDays);
@@ -128,6 +139,11 @@ export default function RescheduleDialog({ booking, onClose, onRescheduled }: Pr
   const [isChecking, setIsChecking] = useState(false);
   const [result, setResult] = useState<RescheduleCheckResult | null>(null);
   const [error, setError] = useState("");
+  // Bring the availability result (or error) into view after checking.
+  const feedbackRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (step === 1 && (result || error)) feedbackRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [result, error, step]);
   const [setup, setSetup] = useState<BookingSetup | null>(null);
   const [setupError, setSetupError] = useState("");
 
@@ -140,7 +156,7 @@ export default function RescheduleDialog({ booking, onClose, onRescheduled }: Pr
   const [isConfirming, setIsConfirming] = useState(false);
 
   // Slots start as the booking's current ones; the user can change them.
-  const currentSlotIds = useMemo(() => Array.from(new Set(booking.sessions.map((s) => s.slotId))), [booking]);
+  const currentSlotIds = useMemo(() => dominantKeys(booking.sessions.map((s) => s.slotId)), [booking]);
   const [selectedSlotIds, setSelectedSlotIds] = useState<string[]>(currentSlotIds);
 
   // The new schedule must cover the same number of sessions per week as the current one,
@@ -705,6 +721,7 @@ export default function RescheduleDialog({ booking, onClose, onRescheduled }: Pr
                   <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">{balanceHint}</p>
                 )}
 
+                <div ref={feedbackRef} className="scroll-mb-4 space-y-3">
                 {error && <p className="text-sm text-red-600">{error}</p>}
 
                 {result &&
@@ -735,6 +752,7 @@ export default function RescheduleDialog({ booking, onClose, onRescheduled }: Pr
                       </ul>
                     </div>
                   ))}
+                </div>
               </>
             ) : (
               <>

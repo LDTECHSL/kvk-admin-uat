@@ -1,6 +1,6 @@
 import { useFeedbackState } from "@/lib/use-feedback-state";
 import { Link } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   ArrowUpRight,
@@ -26,8 +26,8 @@ import {
 import {
   BarChart,
   Bar,
-  LineChart,
-  Line,
+  AreaChart,
+  Area,
   PieChart,
   Pie,
   Cell,
@@ -35,7 +35,6 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  Legend,
   ResponsiveContainer,
 } from "recharts";
 import { getEnv } from "@/env";
@@ -85,42 +84,6 @@ type Holiday = {
   description: string;
 };
 
-function StatCard({
-  icon: Icon,
-  label,
-  value,
-  sub,
-  gradient,
-}: {
-  icon: React.ComponentType<{ size?: number; className?: string }>;
-  label: string;
-  value: string | number;
-  sub?: string;
-  gradient: string;
-}) {
-  return (
-    <div className="metric-card group">
-      <div
-        className={`absolute -right-6 -top-6 h-24 w-24 rounded-full opacity-10 transition-transform duration-500 group-hover:scale-125 ${gradient}`}
-      />
-      <div className="relative flex items-start justify-between">
-        <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-            {label}
-          </p>
-          <p className="mt-2 truncate text-2xl font-bold text-gray-900">{value}</p>
-          {sub && <p className="mt-0.5 truncate text-xs text-gray-400">{sub}</p>}
-        </div>
-        <div
-          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white shadow-sm ${gradient}`}
-        >
-          <Icon size={20} />
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export default function Dashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useFeedbackState<string>("", "error");
@@ -137,23 +100,52 @@ export default function Dashboard() {
   const [holidays, setHolidays] = useState<Holiday[]>([]);
   const [isCashierModalOpen, setIsCashierModalOpen] = useState(false);
 
+  const todayStr = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Colombo" }).format(new Date());
+  const shiftDay = (iso: string, days: number) => {
+    const d = new Date(`${iso}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  };
+  const [range, setRange] = useState<{ from: string; to: string }>(() => {
+    const t = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Colombo" }).format(new Date());
+    return { from: t, to: t };
+  });
+  const hasLoaded = useRef(false);
+  const [isRangeLoading, setIsRangeLoading] = useState(false);
+
   useEffect(() => {
     loadAll();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [range.from, range.to]);
+
+  const presets = (() => {
+    const t = todayStr();
+    return [
+      { label: "Today", from: t, to: t },
+      { label: "Yesterday", from: shiftDay(t, -1), to: shiftDay(t, -1) },
+      { label: "Last 7 days", from: shiftDay(t, -6), to: t },
+      { label: "This month", from: `${t.slice(0, 7)}-01`, to: t },
+      { label: "Last 30 days", from: shiftDay(t, -29), to: t },
+    ];
+  })();
+  const isSingleDay = range.from === range.to;
+  const isToday = isSingleDay && range.from === todayStr();
+  const rangeLabel = isToday ? "today" : isSingleDay ? range.from : `${range.from} → ${range.to}`;
 
   const loadAll = async () => {
-    setIsLoading(true);
+    if (hasLoaded.current) setIsRangeLoading(true);
+    else setIsLoading(true);
     setError("");
 
     try {
       const [gym, carWash, cafe, badminton, gaming, salon, staff, holidaysThisYear, holidaysNextYear] =
         await Promise.allSettled([
-          getGymDashboard(),
-          getCarWashDashboard(),
-          getCafeDashboard(),
-          getBadmintonDashboard(),
-          getGamingDashboard(),
-          getSalonDashboard(),
+          getGymDashboard(range.from, range.to),
+          getCarWashDashboard(range.from, range.to),
+          getCafeDashboard(range.from, range.to),
+          getBadmintonDashboard(range.from, range.to),
+          getGamingDashboard(range.from, range.to),
+          getSalonDashboard(range.from, range.to),
           getStaffMembers(),
           getHolidays(new Date().getFullYear()),
           getHolidays(new Date().getFullYear() + 1),
@@ -164,7 +156,7 @@ export default function Dashboard() {
         const payload = unwrap(settled.value);
         if (!payload) return emptyModuleData;
         return {
-          todaysRevenue: Number(payload.todaysRevenue ?? 0),
+          todaysRevenue: Number(payload.rangeRevenue ?? payload.todaysRevenue ?? 0),
           monthlyRevenue: Array.isArray(payload.monthlyRevenue) ? payload.monthlyRevenue : [],
         };
       };
@@ -218,6 +210,8 @@ export default function Dashboard() {
     } catch {
       setError("Failed to load dashboard.");
     } finally {
+      hasLoaded.current = true;
+      setIsRangeLoading(false);
       setIsLoading(false);
     }
   };
@@ -268,184 +262,251 @@ export default function Dashboard() {
     );
   }
 
+  const kpis = [
+    { label: isToday ? "Revenue today" : "Revenue", sub: isToday ? undefined : rangeLabel, value: formatLkr(todaysRevenueTotal), icon: Wallet, color: "#10b981" },
+    { label: "Top module", value: MODULE_META[highestRevenueModule].label, sub: formatLkr(moduleData[highestRevenueModule].todaysRevenue), icon: Crown, color: "#f59e0b" },
+    { label: "Team members", value: String(staffCount), icon: Users, color: "#60a5fa" },
+    { label: "Business modules", value: String(MODULE_ORDER.length), icon: LayoutGrid, color: "#a78bfa" },
+  ];
+  const monthRevenueTotal = combinedMonthlyRevenue.length ? combinedMonthlyRevenue[combinedMonthlyRevenue.length - 1].revenue : 0;
+  const panelHeader = (Icon: React.ComponentType<{ size?: number }>, title: string, sub?: string, color = "#315bea") => (
+    <div className="mb-4 flex items-center gap-3">
+      <div className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ backgroundColor: `${color}1a`, color }}>
+        <Icon size={17} />
+      </div>
+      <div>
+        <h3 className="font-semibold leading-tight text-gray-900" style={{ fontSize: 14 }}>{title}</h3>
+        {sub && <p className="text-gray-500" style={{ fontSize: 11.5 }}>{sub}</p>}
+      </div>
+    </div>
+  );
+  const axisTick = { fontSize: 11, fill: "#8a94a6" };
+  const tooltipStyle = { borderRadius: 12, border: "1px solid #e5e7eb", fontSize: 12, boxShadow: "0 8px 24px rgba(15,27,51,0.08)" };
+
   return (
     <div className="page-container">
       <div className="space-y-6">
-        <div className="overview-intro">
-          <div>
-            <p className="eyebrow">WORKSPACE OVERVIEW</p>
-            <h1>Your arena, at a glance.</h1>
-            <p>{new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Colombo' }).format(new Date())} <span className="mx-2 text-slate-300">/</span> A clear view across all six experiences.</p>
+        {/* Hero */}
+        <section
+          className="relative overflow-hidden rounded-2xl p-6 text-white sm:p-8"
+          style={{ background: "linear-gradient(135deg, #1b2b4a 0%, #0f1b33 55%, #0a1224 100%)" }}
+        >
+          <div className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full opacity-30 blur-3xl" style={{ background: "#315bea" }} />
+          <div className="relative flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p className="font-semibold uppercase tracking-[0.2em] text-blue-200/70" style={{ fontSize: 10.5 }}>Workspace overview</p>
+              <h1 className="mt-2 font-bold tracking-tight" style={{ fontSize: 28, lineHeight: "34px" }}>Your arena, at a glance.</h1>
+              <p className="mt-1.5 text-blue-100/60" style={{ fontSize: 12.5 }}>
+                {new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Colombo" }).format(new Date())}
+                <span className="mx-2 text-white/20">/</span>
+                A clear view across all modules.
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={loadAll}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3.5 font-medium text-blue-50 transition hover:bg-white/10"
+                style={{ minHeight: 40, fontSize: 12.5 }}
+              >
+                <RefreshCw size={14} />
+                Refresh
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsCashierModalOpen(true)}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-white px-3.5 font-semibold text-[#17243b] shadow-sm transition hover:bg-blue-50"
+                style={{ minHeight: 40, fontSize: 12.5 }}
+              >
+                <Store size={15} />
+                Open cashiers
+                <ArrowUpRight size={14} />
+              </button>
+            </div>
           </div>
-          <div className="overview-actions"><button type="button" className="action-secondary" onClick={loadAll}><RefreshCw size={14} />Refresh</button><button type="button" className="action-primary" onClick={() => setIsCashierModalOpen(true)}><Store size={15} />Open cashiers<ArrowUpRight size={14} /></button></div>
-        </div>
 
-        {error && (
-          <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-            {error}
+          {error && (
+            <div className="relative mt-4 rounded-xl border border-red-300/30 bg-red-500/10 px-4 py-2.5 text-red-100" style={{ fontSize: 12.5 }}>{error}</div>
+          )}
+
+          <div className="relative mt-6 flex flex-wrap items-center gap-2">
+            <span className="mr-1 inline-flex items-center gap-1.5 text-blue-100/70" style={{ fontSize: 11.5 }}>
+              <CalendarDays size={14} /> Date range
+            </span>
+            {presets.map((preset) => {
+              const active = preset.from === range.from && preset.to === range.to;
+              return (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => setRange({ from: preset.from, to: preset.to })}
+                  className={`cursor-pointer rounded-full border px-3 font-medium transition ${active ? "border-white bg-white text-[#17243b]" : "border-white/15 bg-white/5 text-blue-50 hover:bg-white/10"}`}
+                  style={{ minHeight: 30, fontSize: 11.5 }}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+            <span className="mx-1 hidden h-5 w-px bg-white/15 sm:block" />
+            <input
+              type="date"
+              value={range.from}
+              max={range.to}
+              onChange={(e) => e.target.value && setRange((r) => ({ ...r, from: e.target.value }))}
+              className="rounded-lg border border-white/15 bg-white/10 px-2.5 text-white [color-scheme:dark]"
+              style={{ minHeight: 32, fontSize: 12 }}
+              aria-label="From date"
+            />
+            <span className="text-blue-100/50" style={{ fontSize: 12 }}>to</span>
+            <input
+              type="date"
+              value={range.to}
+              min={range.from}
+              max={todayStr()}
+              onChange={(e) => e.target.value && setRange((r) => ({ ...r, to: e.target.value }))}
+              className="rounded-lg border border-white/15 bg-white/10 px-2.5 text-white [color-scheme:dark]"
+              style={{ minHeight: 32, fontSize: 12 }}
+              aria-label="To date"
+            />
+            {isRangeLoading && (
+              <span className="inline-flex items-center gap-1.5 text-blue-100/80" style={{ fontSize: 11.5 }} role="status">
+                <RefreshCw size={13} className="animate-spin" /> Loading {rangeLabel}...
+              </span>
+            )}
           </div>
-        )}
+          <div className="relative mt-3 h-1 overflow-hidden rounded-full bg-white/10" style={{ opacity: isRangeLoading ? 1 : 0, transition: "opacity .2s" }} aria-hidden>
+            <style>{"@keyframes dashProgress{0%{left:-40%}100%{left:100%}}"}</style>
+            <div className="absolute top-0 h-full w-2/5 rounded-full bg-gradient-to-r from-transparent via-blue-300 to-transparent" style={{ animation: "dashProgress 1.1s ease-in-out infinite" }} />
+          </div>
 
-        {/* Stat Cards */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard icon={Users} label="Team members" value={staffCount} gradient="bg-blue-600" />
-          <StatCard
-            icon={LayoutGrid}
-            label="Business modules"
-            value={MODULE_ORDER.length}
-            gradient="bg-violet-600"
-          />
-          <StatCard
-            icon={Wallet}
-            label="Total revenue today"
-            value={formatLkr(todaysRevenueTotal)}
-            gradient="bg-emerald-600"
-          />
-          <StatCard
-            icon={Crown}
-            label="Top-performing module"
-            value={MODULE_META[highestRevenueModule].label}
-            sub={formatLkr(moduleData[highestRevenueModule].todaysRevenue)}
-            gradient="bg-amber-500"
-          />
-        </div>
+          <div className={`relative mt-4 grid grid-cols-2 gap-3 transition-opacity lg:grid-cols-4 ${isRangeLoading ? "animate-pulse opacity-50" : ""}`}>
+            {kpis.map((kpi) => (
+              <div key={kpi.label} className="rounded-xl border border-white/10 bg-white/[0.06] p-4 backdrop-blur">
+                <div className="flex items-center justify-between">
+                  <span className="uppercase tracking-wider text-blue-100/60" style={{ fontSize: 10 }}>{kpi.label}</span>
+                  <span className="flex h-8 w-8 items-center justify-center rounded-lg" style={{ backgroundColor: `${kpi.color}26`, color: kpi.color }}><kpi.icon size={16} /></span>
+                </div>
+                <div className="mt-1 truncate font-bold tabular-nums tracking-tight" style={{ fontSize: 22 }}>{kpi.value}</div>
+                {kpi.sub && <div className="text-blue-100/60 tabular-nums" style={{ fontSize: 11.5 }}>{kpi.sub}</div>}
+              </div>
+            ))}
+          </div>
+        </section>
 
-        <div className="overview-module-grid" aria-label="Business modules">
-          {MODULE_ORDER.map(key => {
+        {/* Modules */}
+        <div className={`grid grid-cols-1 gap-4 transition-opacity sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 ${isRangeLoading ? "animate-pulse opacity-50" : ""}`} aria-label="Business modules">
+          {MODULE_ORDER.map((key) => {
             const meta = MODULE_META[key];
             const Icon = meta.icon;
-            return <Link key={key} to={'/' + (key === 'carWash' ? 'car-wash' : key) + '/dashboard'} className="overview-module">
-              <div><span style={{ color: meta.color }}><Icon size={19} /></span><ArrowUpRight size={14} /></div><strong>{meta.label}</strong><small>Today's revenue</small><p>{formatLkr(moduleData[key].todaysRevenue)}</p>
-            </Link>;
+            const revenue = moduleData[key].todaysRevenue;
+            const share = todaysRevenueTotal > 0 ? Math.round((revenue / todaysRevenueTotal) * 100) : 0;
+            return (
+              <Link
+                key={key}
+                to={"/" + (key === "carWash" ? "car-wash" : key) + "/dashboard"}
+                className="surface-panel group flex flex-col gap-3 p-4 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl" style={{ backgroundColor: `${meta.color}14`, color: meta.color }}>
+                    <Icon size={19} />
+                  </span>
+                  <ArrowUpRight size={15} className="text-gray-300 transition group-hover:text-[#315bea]" />
+                </div>
+                <div>
+                  <div className="font-semibold text-gray-900" style={{ fontSize: 13.5 }}>{meta.label}</div>
+                  <div className="uppercase tracking-wider text-gray-400" style={{ fontSize: 9.5 }}>{isToday ? "Today's revenue" : "Revenue"}</div>
+                </div>
+                <div className="font-bold tabular-nums tracking-tight text-gray-900" style={{ fontSize: 17 }}>{formatLkr(revenue)}</div>
+                <div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-gray-100">
+                    <div className="h-full rounded-full transition-all duration-700" style={{ width: `${share}%`, backgroundColor: meta.color }} />
+                  </div>
+                  <div className="mt-1 text-gray-400" style={{ fontSize: 10.5 }}>{share}% of {isToday ? "today" : "range"}</div>
+                </div>
+              </Link>
+            );
           })}
         </div>
 
-        {/* Charts: Bar + Line (combined monthly revenue) */}
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <div className="surface-panel rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-all duration-300 hover:shadow-md">
-            <div className="mb-2 flex items-center gap-2">
-              <TrendingUp size={16} className="text-blue-700" />
-              <h3 className="text-sm font-semibold text-gray-900">
-                Revenue performance
-              </h3>
-            </div>
-            <ResponsiveContainer width="100%" height={280}>
-              <BarChart data={combinedMonthlyRevenue} margin={{ left: 8, right: 8 }}>
+        {/* Charts */}
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <div className="surface-panel p-5">
+            {panelHeader(TrendingUp, "Revenue performance", "Combined monthly revenue", "#2563eb")}
+            <ResponsiveContainer width="100%" height={270}>
+              <BarChart data={combinedMonthlyRevenue} margin={{ left: 0, right: 8 }}>
                 <defs>
                   <linearGradient id="mainBarGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#2563eb" stopOpacity={0.95} />
-                    <stop offset="100%" stopColor="#60a5fa" stopOpacity={0.6} />
+                    <stop offset="0%" stopColor="#315bea" stopOpacity={0.95} />
+                    <stop offset="100%" stopColor="#17243b" stopOpacity={0.9} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
-                <XAxis
-                  dataKey="month"
-                  tick={{ fontSize: 12, fill: "#6b7280" }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{ fontSize: 12, fill: "#6b7280" }}
-                  axisLine={false}
-                  tickLine={false}
-                  tickFormatter={(value) => `${Math.round(Number(value) / 1000)}k`}
-                />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef0f4" />
+                <XAxis dataKey="month" tick={axisTick} axisLine={false} tickLine={false} />
+                <YAxis tick={axisTick} axisLine={false} tickLine={false} tickFormatter={(value) => `${Math.round(Number(value) / 1000)}k`} />
                 <Tooltip
-                  cursor={{ fill: "rgba(37,99,235,0.06)" }}
+                  cursor={{ fill: "rgba(49,91,234,0.06)" }}
                   formatter={(value) => [formatLkr(Number(value)), "Revenue"] as [string, string]}
-                  contentStyle={{ borderRadius: 10, border: "1px solid #e5e7eb", fontSize: 13 }}
+                  contentStyle={tooltipStyle}
                 />
-                <Bar
-                  dataKey="revenue"
-                  fill="url(#mainBarGradient)"
-                  radius={[8, 8, 0, 0]}
-                  animationDuration={1200}
-                  animationEasing="ease-out"
-                  maxBarSize={56}
-                />
+                <Bar dataKey="revenue" fill="url(#mainBarGradient)" radius={[8, 8, 0, 0]} animationDuration={1200} animationEasing="ease-out" maxBarSize={48} />
               </BarChart>
             </ResponsiveContainer>
           </div>
 
-          <div className="surface-panel rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-all duration-300 hover:shadow-md">
-            <div className="mb-2 flex items-center gap-2">
-              <LineChartIcon size={16} className="text-emerald-700" />
-              <h3 className="text-sm font-semibold text-gray-900">
-                Revenue trend
-              </h3>
-            </div>
-            <ResponsiveContainer width="100%" height={280}>
-              <LineChart data={combinedMonthlyRevenue} margin={{ left: 8, right: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
-                <XAxis
-                  dataKey="month"
-                  tick={{ fontSize: 12, fill: "#6b7280" }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{ fontSize: 12, fill: "#6b7280" }}
-                  axisLine={false}
-                  tickLine={false}
-                  tickFormatter={(value) => `${Math.round(Number(value) / 1000)}k`}
-                />
-                <Tooltip
-                  formatter={(value) => [formatLkr(Number(value)), "Revenue"] as [string, string]}
-                  contentStyle={{ borderRadius: 10, border: "1px solid #e5e7eb", fontSize: 13 }}
-                />
-                <Line
+          <div className="surface-panel p-5">
+            {panelHeader(LineChartIcon, "Revenue trend", monthRevenueTotal ? `Latest month ${formatLkr(monthRevenueTotal)}` : "Month over month", "#10b981")}
+            <ResponsiveContainer width="100%" height={270}>
+              <AreaChart data={combinedMonthlyRevenue} margin={{ left: 0, right: 8 }}>
+                <defs>
+                  <linearGradient id="trendArea" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#315bea" stopOpacity={0.25} />
+                    <stop offset="100%" stopColor="#315bea" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef0f4" />
+                <XAxis dataKey="month" tick={axisTick} axisLine={false} tickLine={false} />
+                <YAxis tick={axisTick} axisLine={false} tickLine={false} tickFormatter={(value) => `${Math.round(Number(value) / 1000)}k`} />
+                <Tooltip formatter={(value) => [formatLkr(Number(value)), "Revenue"] as [string, string]} contentStyle={tooltipStyle} />
+                <Area
                   type="monotone"
                   dataKey="revenue"
-                  stroke="#10b981"
+                  stroke="#315bea"
                   strokeWidth={2.5}
-                  dot={{ r: 3, fill: "#10b981", strokeWidth: 0 }}
+                  fill="url(#trendArea)"
+                  dot={{ r: 3, fill: "#315bea", strokeWidth: 0 }}
                   activeDot={{ r: 6 }}
                   animationDuration={1300}
                   animationEasing="ease-out"
                 />
-              </LineChart>
+              </AreaChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        {/* Holidays + Pie chart */}
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <div className="surface-panel rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-all duration-300 hover:shadow-md">
-            <div className="mb-3 flex items-center gap-2">
-              <CalendarDays size={16} className="text-blue-700" />
-              <h3 className="text-sm font-semibold text-gray-900">Upcoming Holidays</h3>
-            </div>
-
+        {/* Holidays + module split */}
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <div className="surface-panel p-5">
+            {panelHeader(CalendarDays, "Upcoming holidays", holidays.length ? `Next ${holidays.length}` : undefined, "#f59e0b")}
             {holidays.length === 0 ? (
-              <p className="py-6 text-center text-sm text-gray-500">
-                No upcoming holidays found.
-              </p>
+              <div className="py-10 text-center">
+                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-gray-100 text-gray-400"><CalendarDays size={20} /></div>
+                <p className="mt-3 text-gray-500" style={{ fontSize: 12.5 }}>No upcoming holidays found.</p>
+              </div>
             ) : (
               <div className="space-y-2">
                 {holidays.map((holiday) => (
-                  <div
-                    key={holiday.id}
-                    className="flex items-center gap-3 rounded-lg border border-gray-100 bg-gray-50 px-3 py-2.5 transition-all duration-300 hover:bg-blue-50/60"
-                  >
-                    <div className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-lg bg-blue-700 text-white">
-                      <span className="text-[10px] font-semibold uppercase leading-none">
-                        {holiday.date.toLocaleDateString("en-US", { month: "short" })}
-                      </span>
-                      <span className="text-base font-bold leading-none">
-                        {holiday.date.getDate()}
-                      </span>
+                  <div key={holiday.id} className="flex items-center gap-3 rounded-xl border border-gray-100 bg-gray-50/60 px-3 py-2.5 transition hover:bg-blue-50/50">
+                    <div
+                      className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-lg text-white"
+                      style={{ background: "linear-gradient(135deg, #315bea 0%, #17243b 100%)" }}
+                    >
+                      <span className="font-semibold uppercase leading-none" style={{ fontSize: 9.5 }}>{holiday.date.toLocaleDateString("en-US", { month: "short" })}</span>
+                      <span className="font-bold leading-none" style={{ fontSize: 16 }}>{holiday.date.getDate()}</span>
                     </div>
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-gray-900">
-                        {holiday.description}
-                      </p>
-                      <p className="text-xs text-gray-500">
-                        {holiday.date.toLocaleDateString("en-US", {
-                          weekday: "long",
-                          year: "numeric",
-                          month: "long",
-                          day: "numeric",
-                        })}
+                      <p className="truncate font-semibold text-gray-900" style={{ fontSize: 13 }}>{holiday.description}</p>
+                      <p className="text-gray-500" style={{ fontSize: 11.5 }}>
+                        {holiday.date.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
                       </p>
                     </div>
                   </div>
@@ -454,45 +515,37 @@ export default function Dashboard() {
             )}
           </div>
 
-          <div className="surface-panel rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-all duration-300 hover:shadow-md">
-            <div className="mb-2 flex items-center gap-2">
-              <PieChartIcon size={16} className="text-violet-700" />
-              <h3 className="text-sm font-semibold text-gray-900">
-                Module-wise Revenue (This Month)
-              </h3>
+          <div className="surface-panel p-5">
+            {panelHeader(PieChartIcon, "Module-wise revenue", "This month", "#8b5cf6")}
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="mx-auto h-[220px] w-[220px] shrink-0">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie data={pieData} dataKey="value" nameKey="name" innerRadius={62} outerRadius={96} paddingAngle={pieTotal > 0 ? 3 : 0} animationDuration={1200} animationEasing="ease-out" stroke="none">
+                      {pieData.map((entry) => (
+                        <Cell key={entry.key} fill={pieTotal > 0 ? entry.color : "#eef0f4"} />
+                      ))}
+                    </Pie>
+                    <Tooltip formatter={(value) => [formatLkr(Number(value)), "Revenue"] as [string, string]} contentStyle={tooltipStyle} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <ul className="min-w-[180px] flex-1 space-y-2.5">
+                {pieData.map((entry) => (
+                  <li key={entry.key} className="flex items-center justify-between gap-3">
+                    <span className="flex items-center gap-2 text-gray-700" style={{ fontSize: 12.5 }}>
+                      <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: entry.color }} />
+                      {entry.name}
+                    </span>
+                    <span className="tabular-nums text-gray-900" style={{ fontSize: 12.5 }}>
+                      <span className="font-semibold">{formatLkr(entry.value)}</span>
+                      <span className="ml-2 text-gray-400" style={{ fontSize: 11 }}>{pieTotal > 0 ? Math.round((entry.value / pieTotal) * 100) : 0}%</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
             </div>
-            <ResponsiveContainer width="100%" height={280}>
-              <PieChart>
-                <Pie
-                  data={pieData}
-                  dataKey="value"
-                  nameKey="name"
-                  innerRadius={60}
-                  outerRadius={95}
-                  paddingAngle={pieTotal > 0 ? 3 : 0}
-                  animationDuration={1200}
-                  animationEasing="ease-out"
-                  stroke="none"
-                >
-                  {pieData.map((entry) => (
-                    <Cell key={entry.key} fill={entry.color} />
-                  ))}
-                </Pie>
-                <Tooltip
-                  formatter={(value) => [formatLkr(Number(value)), "Revenue"] as [string, string]}
-                  contentStyle={{ borderRadius: 10, border: "1px solid #e5e7eb", fontSize: 13 }}
-                />
-                <Legend
-                  verticalAlign="bottom"
-                  height={36}
-                  iconType="circle"
-                  wrapperStyle={{ fontSize: 12, color: "#4b5563" }}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-            {pieTotal === 0 && (
-              <p className="mt-1 text-center text-xs text-gray-400">No revenue recorded yet this month</p>
-            )}
+            {pieTotal === 0 && <p className="mt-2 text-center text-gray-400" style={{ fontSize: 11.5 }}>No revenue recorded yet this month</p>}
           </div>
         </div>
       </div>
@@ -506,17 +559,17 @@ export default function Dashboard() {
             }}
           >
             <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl">
-              <div className="flex items-start justify-between border-b border-gray-200 px-6 py-4">
+              <div className="flex items-center justify-between px-6 py-4 text-white" style={{ background: "linear-gradient(135deg, #1b2b4a 0%, #0f1b33 100%)" }}>
                 <div>
-                  <h2 className="text-lg font-semibold text-gray-900">Cashier Systems</h2>
-                  <p className="text-sm text-gray-500">
+                  <h2 className="font-semibold leading-tight" style={{ fontSize: 14 }}>Cashier systems</h2>
+                  <p className="text-blue-100/60" style={{ fontSize: 11 }}>
                     Open a module's cashier system in a new tab.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsCashierModalOpen(false)}
-                  className="cursor-pointer rounded-lg p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-gray-700"
+                  className="cursor-pointer rounded-lg p-1.5 text-blue-100/70 transition hover:bg-white/10 hover:text-white"
                 >
                   <X size={18} />
                 </button>
