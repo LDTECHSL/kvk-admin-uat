@@ -288,17 +288,17 @@ export default function Dashboard() {
       <div className="space-y-6">
         {/* Hero */}
         <section
-          className="relative overflow-hidden rounded-2xl p-6 text-white sm:p-8"
-          style={{ background: "linear-gradient(135deg, #1b2b4a 0%, #0f1b33 55%, #0a1224 100%)" }}
+          className="relative overflow-hidden rounded-2xl border border-gray-200 p-6 text-[#17243b] shadow-sm sm:p-8"
+          style={{ background: "linear-gradient(135deg, #ffffff 0%, #f3f6ff 55%, #e8eefc 100%)" }}
         >
-          <div className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full opacity-30 blur-3xl" style={{ background: "#315bea" }} />
+          <div className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full opacity-15 blur-3xl" style={{ background: "#315bea" }} />
           <div className="relative flex flex-wrap items-start justify-between gap-4">
             <div>
-              <p className="font-semibold uppercase tracking-[0.2em] text-blue-200/70" style={{ fontSize: 10.5 }}>Workspace overview</p>
+              <p className="font-semibold uppercase tracking-[0.2em] text-[#315bea]" style={{ fontSize: 10.5 }}>Workspace overview</p>
               <h1 className="mt-2 font-bold tracking-tight" style={{ fontSize: 28, lineHeight: "34px" }}>Your arena, at a glance.</h1>
-              <p className="mt-1.5 text-blue-100/60" style={{ fontSize: 12.5 }}>
+              <p className="mt-1.5 text-gray-500" style={{ fontSize: 12.5 }}>
                 {new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Colombo" }).format(new Date())}
-                <span className="mx-2 text-white/20">/</span>
+                <span className="mx-2 text-gray-300">/</span>
                 A clear view across all modules.
               </p>
             </div>
@@ -306,7 +306,7 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={loadAll}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3.5 font-medium text-blue-50 transition hover:bg-white/10"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3.5 font-medium text-gray-700 shadow-sm transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
                 style={{ minHeight: 40, fontSize: 12.5 }}
               >
                 <RefreshCw size={14} />
@@ -315,7 +315,7 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={() => setIsCashierModalOpen(true)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-white px-3.5 font-semibold text-[#17243b] shadow-sm transition hover:bg-blue-50"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#315bea] px-3.5 font-semibold text-white shadow-sm transition hover:bg-[#2748c4]"
                 style={{ minHeight: 40, fontSize: 12.5 }}
               >
                 <Store size={15} />
@@ -326,11 +326,11 @@ export default function Dashboard() {
           </div>
 
           {error && (
-            <div className="relative mt-4 rounded-xl border border-red-300/30 bg-red-500/10 px-4 py-2.5 text-red-100" style={{ fontSize: 12.5 }}>{error}</div>
+            <div className="relative mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-red-700" style={{ fontSize: 12.5 }}>{error}</div>
           )}
 
           <div className="relative mt-6 flex flex-wrap items-center gap-2">
-            <span className="mr-1 inline-flex items-center gap-1.5 text-blue-100/70" style={{ fontSize: 11.5 }}>
+            <span className="mr-1 inline-flex items-center gap-1.5 text-gray-500" style={{ fontSize: 11.5 }}>
               <CalendarDays size={14} /> Date range
             </span>
             {presets.map((preset) => {
@@ -340,54 +340,54 @@ export default function Dashboard() {
                   key={preset.label}
                   type="button"
                   onClick={() => setRange({ from: preset.from, to: preset.to })}
-                  className={`cursor-pointer rounded-full border px-3 font-medium transition ${active ? "border-white bg-white text-[#17243b]" : "border-white/15 bg-white/5 text-blue-50 hover:bg-white/10"}`}
+                  className={`cursor-pointer rounded-full border px-3 font-medium transition ${active ? "border-[#17243b] bg-[#17243b] text-white" : "border-gray-200 bg-white text-gray-600 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"}`}
                   style={{ minHeight: 30, fontSize: 11.5 }}
                 >
                   {preset.label}
                 </button>
               );
             })}
-            <span className="mx-1 hidden h-5 w-px bg-white/15 sm:block" />
+            <span className="mx-1 hidden h-5 w-px bg-gray-200 sm:block" />
             <input
               type="date"
               value={range.from}
               max={range.to}
               onChange={(e) => e.target.value && setRange((r) => ({ ...r, from: e.target.value }))}
-              className="rounded-lg border border-white/15 bg-white/10 px-2.5 text-white [color-scheme:dark]"
+              className="rounded-lg border border-gray-200 bg-white px-2.5 text-[#17243b] shadow-sm outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-50"
               style={{ minHeight: 32, fontSize: 12 }}
               aria-label="From date"
             />
-            <span className="text-blue-100/50" style={{ fontSize: 12 }}>to</span>
+            <span className="text-gray-400" style={{ fontSize: 12 }}>to</span>
             <input
               type="date"
               value={range.to}
               min={range.from}
               max={todayStr()}
               onChange={(e) => e.target.value && setRange((r) => ({ ...r, to: e.target.value }))}
-              className="rounded-lg border border-white/15 bg-white/10 px-2.5 text-white [color-scheme:dark]"
+              className="rounded-lg border border-gray-200 bg-white px-2.5 text-[#17243b] shadow-sm outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-50"
               style={{ minHeight: 32, fontSize: 12 }}
               aria-label="To date"
             />
             {isRangeLoading && (
-              <span className="inline-flex items-center gap-1.5 text-blue-100/80" style={{ fontSize: 11.5 }} role="status">
+              <span className="inline-flex items-center gap-1.5 text-[#315bea]" style={{ fontSize: 11.5 }} role="status">
                 <RefreshCw size={13} className="animate-spin" /> Loading {rangeLabel}...
               </span>
             )}
           </div>
-          <div className="relative mt-3 h-1 overflow-hidden rounded-full bg-white/10" style={{ opacity: isRangeLoading ? 1 : 0, transition: "opacity .2s" }} aria-hidden>
+          <div className="relative mt-3 h-1 overflow-hidden rounded-full bg-blue-100" style={{ opacity: isRangeLoading ? 1 : 0, transition: "opacity .2s" }} aria-hidden>
             <style>{"@keyframes dashProgress{0%{left:-40%}100%{left:100%}}"}</style>
-            <div className="absolute top-0 h-full w-2/5 rounded-full bg-gradient-to-r from-transparent via-blue-300 to-transparent" style={{ animation: "dashProgress 1.1s ease-in-out infinite" }} />
+            <div className="absolute top-0 h-full w-2/5 rounded-full bg-gradient-to-r from-transparent via-[#315bea] to-transparent" style={{ animation: "dashProgress 1.1s ease-in-out infinite" }} />
           </div>
 
           <div className={`relative mt-4 grid grid-cols-2 gap-3 transition-opacity lg:grid-cols-4 ${isRangeLoading ? "animate-pulse opacity-50" : ""}`}>
             {kpis.map((kpi) => (
-              <div key={kpi.label} className="rounded-xl border border-white/10 bg-white/[0.06] p-4 backdrop-blur">
+              <div key={kpi.label} className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
                 <div className="flex items-center justify-between">
-                  <span className="uppercase tracking-wider text-blue-100/60" style={{ fontSize: 10 }}>{kpi.label}</span>
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg" style={{ backgroundColor: `${kpi.color}26`, color: kpi.color }}><kpi.icon size={16} /></span>
+                  <span className="uppercase tracking-wider text-gray-500" style={{ fontSize: 10 }}>{kpi.label}</span>
+                  <span className="flex h-8 w-8 items-center justify-center rounded-lg" style={{ backgroundColor: `${kpi.color}1a`, color: kpi.color }}><kpi.icon size={16} /></span>
                 </div>
-                <div className="mt-1 truncate font-bold tabular-nums tracking-tight" style={{ fontSize: 22 }}>{kpi.value}</div>
-                {kpi.sub && <div className="text-blue-100/60 tabular-nums" style={{ fontSize: 11.5 }}>{kpi.sub}</div>}
+                <div className="mt-1 truncate font-bold tabular-nums tracking-tight text-[#17243b]" style={{ fontSize: 22 }}>{kpi.value}</div>
+                {kpi.sub && <div className="text-gray-500 tabular-nums" style={{ fontSize: 11.5 }}>{kpi.sub}</div>}
               </div>
             ))}
           </div>
